@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Crop, ImageIcon, Loader2, RotateCcw, Save, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Crop, ImageIcon, Loader2, RotateCcw, RotateCw, Save, X } from "lucide-react";
+import { rotateClockwise, type Photo } from "@/lib/image";
 import { CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
 import type { Images, Side } from "./card-capture";
@@ -185,10 +186,39 @@ export function ReviewForm({
   // 명함만 잘라낸 사진이 있으면 그걸 기본으로, 원하면 원래 사진으로 바꿔 저장
   const [useOriginal, setUseOriginal] = useState(false);
   const wasCropped = Boolean(images.front?.original || images.back?.original);
-  const pick = (s: Side) => {
+  // 돌리기 버튼으로 돌린 사진 (앞/뒷면 × 잘라낸/원래 사진마다 따로)
+  const [turned, setTurned] = useState<Record<string, Photo>>({});
+  const [turning, setTurning] = useState(false);
+  const turnedRef = useRef(turned);
+  useEffect(() => {
+    turnedRef.current = turned;
+  }, [turned]);
+  useEffect(() => () => Object.values(turnedRef.current).forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  const photoKey = (s: Side) => `${s}-${useOriginal ? "original" : "cropped"}`;
+  const pick = (s: Side): Photo | null => {
     const p = images[s];
-    return p && useOriginal && p.original ? p.original : p;
+    if (!p) return null;
+    return turned[photoKey(s)] ?? (useOriginal && p.original ? p.original : p);
   };
+
+  async function turn() {
+    const current = pick(side);
+    if (!current || turning) return;
+    setTurning(true);
+    try {
+      const blob = await rotateClockwise(current.blob);
+      const key = photoKey(side);
+      setTurned((prev) => {
+        if (prev[key]) URL.revokeObjectURL(prev[key].url);
+        return { ...prev, [key]: { blob, url: URL.createObjectURL(blob) } };
+      });
+    } catch {
+      setError("사진을 돌리지 못했어요.");
+    } finally {
+      setTurning(false);
+    }
+  }
 
   const hasPhotos = Boolean(images.front || images.back);
   const shown = pick(side);
@@ -281,16 +311,28 @@ export function ReviewForm({
             </button>
           )}
           <p className="text-center text-xs text-gray-400">사진을 누르면 크게 볼 수 있어요</p>
-          {wasCropped && (
-            <button
-              type="button"
-              onClick={() => setUseOriginal((v) => !v)}
-              className="flex h-9 items-center justify-center gap-1.5 self-center rounded-lg px-3 text-sm font-medium text-blue-700 active:bg-blue-50"
-            >
-              {useOriginal ? <Crop size={16} /> : <ImageIcon size={16} />}
-              {useOriginal ? "명함만 잘라낸 사진으로" : "잘못 잘렸나요? 원래 사진으로"}
-            </button>
-          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            {shown && (
+              <button
+                type="button"
+                onClick={turn}
+                disabled={turning}
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50 disabled:opacity-60"
+              >
+                {turning ? <Loader2 size={16} className="animate-spin" /> : <RotateCw size={16} />} 돌리기
+              </button>
+            )}
+            {wasCropped && (
+              <button
+                type="button"
+                onClick={() => setUseOriginal((v) => !v)}
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-blue-700 active:bg-blue-50"
+              >
+                {useOriginal ? <Crop size={16} /> : <ImageIcon size={16} />}
+                {useOriginal ? "명함만 잘라낸 사진으로" : "잘못 잘렸나요? 원래 사진으로"}
+              </button>
+            )}
+          </div>
         </section>
       )}
 
