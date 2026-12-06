@@ -4,21 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDownToLine, CheckCircle2, ChevronLeft, ImagePlus, Loader2, ScanText, Unlink, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
-import { resizeImage } from "@/lib/image";
+import { resizeImage, revokePicked, type Picked } from "@/lib/image";
 import { requestOcr } from "@/lib/ocr-client";
+import { withCrop } from "@/lib/perspective";
 import { ReviewForm } from "./review-form";
-import type { Picked } from "./card-capture";
+import type { Images } from "./card-capture";
 
 const MAX_PHOTOS = 30; // 한 번에 고를 수 있는 사진 수
 const CONCURRENCY = 2; // 무료 등급 요청 제한 때문에 2장씩 차례로 읽기
 
 type Item = { id: string; front: Picked; back: Picked | null };
-type ReadResult = { info: CardInfo; raw: unknown; error: string | null };
+// images: 명함만 잘라낸 사진 (못 잘랐으면 원래 사진 그대로)
+type ReadResult = { info: CardInfo; raw: unknown; error: string | null; images: Images };
 type Phase = "pick" | "reading" | "review" | "done";
 
 function revokeItem(item: Item) {
-  URL.revokeObjectURL(item.front.url);
-  if (item.back) URL.revokeObjectURL(item.back.url);
+  revokePicked(item.front);
+  revokePicked(item.back);
+}
+
+function revokeResult(r: ReadResult | undefined) {
+  revokePicked(r?.images.front);
+  revokePicked(r?.images.back);
 }
 
 export function BatchCapture({ onExit }: { onExit: () => void }) {
@@ -44,10 +51,18 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
 
   // 화면을 벗어날 때 미리보기 사진 정리
   const itemsRef = useRef<Item[]>([]);
+  const resultsRef = useRef<ReadResult[]>([]);
   useEffect(() => {
     itemsRef.current = items;
-  }, [items]);
-  useEffect(() => () => itemsRef.current.forEach(revokeItem), []);
+    resultsRef.current = results;
+  }, [items, results]);
+  useEffect(
+    () => () => {
+      itemsRef.current.forEach(revokeItem);
+      resultsRef.current.forEach(revokeResult);
+    },
+    [],
+  );
 
   const newId = () => `p${nextId.current++}`;
 
@@ -119,13 +134,18 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
         const i = cursor++;
         const item = items[i];
         try {
-          const { info, raw } = await requestOcr(item.front.blob, item.back?.blob);
-          out[i] = { info, raw, error: null };
+          const { info, raw, crop } = await requestOcr(item.front.blob, item.back?.blob);
+          const [front, back] = await Promise.all([
+            withCrop(item.front, crop.front),
+            item.back ? withCrop(item.back, crop.back) : null,
+          ]);
+          out[i] = { info, raw, error: null, images: { front, back } };
         } catch (e) {
           out[i] = {
             info: emptyCardInfo(),
             raw: null,
             error: e instanceof Error ? e.message : "글자를 읽지 못했어요.",
+            images: { front: item.front, back: item.back },
           };
         }
         setReadCount((c) => c + 1);
@@ -152,6 +172,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
 
   function finish(to: "people" | "again") {
     items.forEach(revokeItem);
+    results.forEach(revokeResult);
     setItems([]);
     if (to === "people") {
       router.push("/people");
@@ -187,7 +208,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
     return (
       <ReviewForm
         key={item.id}
-        images={{ front: item.front, back: item.back }}
+        images={result.images}
         initialInfo={result.info}
         ocrRaw={result.raw}
         progress={`${index + 1} / ${items.length}`}

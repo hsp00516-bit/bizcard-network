@@ -32,3 +32,13 @@ export async function resizeImage(
     ),
   );
 }
+
+// 화면에 올린 사진 한 장. 명함만 잘라냈으면 original에 원래 사진을 보관한다.
+export type Photo = { blob: Blob; url: string };
+export type Picked = Photo & { original?: Photo };
+
+export function revokePicked(p: Picked | null | undefined) {
+  if (!p) return;
+  URL.revokeObjectURL(p.url);
+  if (p.original) URL.revokeObjectURL(p.original.url);
+}

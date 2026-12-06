@@ -4,13 +4,14 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ImageIcon, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
-import { resizeImage } from "@/lib/image";
+import { resizeImage, revokePicked, type Picked } from "@/lib/image";
 import { requestOcr } from "@/lib/ocr-client";
+import { withCrop } from "@/lib/perspective";
 import { ReviewForm } from "./review-form";
 import { BatchCapture } from "./batch-capture";
 
 export type Side = "front" | "back";
-export type Picked = { blob: Blob; url: string };
+export type { Picked };
 export type Images = Record<Side, Picked | null>;
 
 export function CardCapture() {
@@ -19,7 +20,8 @@ export function CardCapture() {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 확인 화면 상태 (null이면 사진 고르기 화면)
-  const [review, setReview] = useState<{ info: CardInfo; raw: unknown } | null>(null);
+  // images: 명함만 잘라낸 사진 (원래 사진은 각 사진의 original에 보관)
+  const [review, setReview] = useState<{ info: CardInfo; raw: unknown; images: Images } | null>(null);
   // 여러 장 한꺼번에 모드
   const [batch, setBatch] = useState(false);
 
@@ -49,7 +51,12 @@ export function CardCapture() {
     setReading(true);
     setError(null);
     try {
-      setReview(await requestOcr(images.front.blob, images.back?.blob));
+      const { info, raw, crop } = await requestOcr(images.front.blob, images.back?.blob);
+      const [front, back] = await Promise.all([
+        withCrop(images.front, crop.front),
+        images.back ? withCrop(images.back, crop.back) : null,
+      ]);
+      setReview({ info, raw, images: { front, back } });
     } catch (e) {
       setError(
         `${e instanceof Error ? e.message : "글자를 읽지 못했어요."} 아래 '직접 입력'으로 등록할 수도 있어요.`,
@@ -60,8 +67,10 @@ export function CardCapture() {
   }
 
   function resetAll() {
-    if (images.front) URL.revokeObjectURL(images.front.url);
-    if (images.back) URL.revokeObjectURL(images.back.url);
+    revokePicked(images.front);
+    revokePicked(images.back);
+    revokePicked(review?.images.front);
+    revokePicked(review?.images.back);
     setImages({ front: null, back: null });
     setReview(null);
     setError(null);
@@ -74,7 +83,7 @@ export function CardCapture() {
   if (review) {
     return (
       <ReviewForm
-        images={images}
+        images={review.images}
         initialInfo={review.info}
         ocrRaw={review.raw}
         onRetake={resetAll}
@@ -130,7 +139,7 @@ export function CardCapture() {
 
       <button
         type="button"
-        onClick={() => setReview({ info: emptyCardInfo(), raw: null })}
+        onClick={() => setReview({ info: emptyCardInfo(), raw: null, images })}
         disabled={reading}
         className="flex items-center justify-center gap-1.5 py-2 text-sm text-gray-500 underline-offset-4 active:underline"
       >

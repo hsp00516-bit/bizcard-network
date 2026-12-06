@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, RotateCcw, Save, X } from "lucide-react";
+import { Crop, ImageIcon, Loader2, RotateCcw, Save, X } from "lucide-react";
 import { CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
 import type { Images, Side } from "./card-capture";
@@ -182,8 +182,16 @@ export function ReviewForm({
   // 중복 후보 (있으면 선택 창을 띄움)
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null);
 
+  // 명함만 잘라낸 사진이 있으면 그걸 기본으로, 원하면 원래 사진으로 바꿔 저장
+  const [useOriginal, setUseOriginal] = useState(false);
+  const wasCropped = Boolean(images.front?.original || images.back?.original);
+  const pick = (s: Side) => {
+    const p = images[s];
+    return p && useOriginal && p.original ? p.original : p;
+  };
+
   const hasPhotos = Boolean(images.front || images.back);
-  const shown = images[side];
+  const shown = pick(side);
 
   async function submit(mode: SaveMode, targetPersonId?: string) {
     if (!info.name.trim()) {
@@ -200,8 +208,10 @@ export function ReviewForm({
       form.append("mode", mode);
       if (targetPersonId) form.append("target_person_id", targetPersonId);
       if (ocrRaw) form.append("ocr_raw", JSON.stringify(ocrRaw));
-      if (images.front) form.append("front", images.front.blob, "front.jpg");
-      if (images.back) form.append("back", images.back.blob, "back.jpg");
+      const front = pick("front");
+      const back = pick("back");
+      if (front) form.append("front", front.blob, "front.jpg");
+      if (back) form.append("back", back.blob, "back.jpg");
 
       const res = await fetch("/api/cards", { method: "POST", body: form });
       const data = await res.json().catch(() => null);
@@ -271,6 +281,16 @@ export function ReviewForm({
             </button>
           )}
           <p className="text-center text-xs text-gray-400">사진을 누르면 크게 볼 수 있어요</p>
+          {wasCropped && (
+            <button
+              type="button"
+              onClick={() => setUseOriginal((v) => !v)}
+              className="flex h-9 items-center justify-center gap-1.5 self-center rounded-lg px-3 text-sm font-medium text-blue-700 active:bg-blue-50"
+            >
+              {useOriginal ? <Crop size={16} /> : <ImageIcon size={16} />}
+              {useOriginal ? "명함만 잘라낸 사진으로" : "잘못 잘렸나요? 원래 사진으로"}
+            </button>
+          )}
         </section>
       )}
 
