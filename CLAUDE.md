@@ -99,6 +99,9 @@ DB는 처음부터 5단계까지 확장해도 갈아엎지 않도록 설계한�
   - 목록·검색(하이픈 없는 번호 포함)·상세·수정·삭제, 예전 명함 삭제
   - OCR 모델: `gemini-3.5-flash` 기본, 혼잡 시 `gemini-3.1-flash-lite` (3.8-flash는 측정 시 너무 느려 보류)
   - Gemini 무료 등급 사용 중 → 실제 타인 명함을 넣기 전에 결제 등록 필요
+- [x] 배포: https://bizcard-network.vercel.app (Vercel, GitHub `hsp00516-bit/bizcard-network` 비공개 main 브랜치 push 시 자동 배포)
+  - 휴대폰 홈 화면 앱(PWA) 설정 완료. Vercel 환경변수 3개(.env.local과 동일)
+  - Supabase Auth Site URL / Redirect URLs에 배포 주소 등록
 - [ ] 2단계: 사람 정보
 - [ ] 3단계: 관계
 - [ ] 4단계: 네트워크 지도
