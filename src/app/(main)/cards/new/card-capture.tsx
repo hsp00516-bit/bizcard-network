@@ -1,21 +1,23 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, ImageIcon, Loader2, ScanText, X } from "lucide-react";
-import { CARD_FIELDS, type CardInfo } from "@/lib/card";
+import { useRouter } from "next/navigation";
+import { Camera, ImageIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
+import { emptyCardInfo, type CardInfo } from "@/lib/card";
 import { resizeImage } from "@/lib/image";
+import { ReviewForm } from "./review-form";
 
-type Side = "front" | "back";
-type Picked = { blob: Blob; url: string };
+export type Side = "front" | "back";
+export type Picked = { blob: Blob; url: string };
+export type Images = Record<Side, Picked | null>;
 
 export function CardCapture() {
-  const [images, setImages] = useState<Record<Side, Picked | null>>({
-    front: null,
-    back: null,
-  });
+  const router = useRouter();
+  const [images, setImages] = useState<Images>({ front: null, back: null });
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<CardInfo | null>(null);
+  // 확인 화면 상태 (null이면 사진 고르기 화면)
+  const [review, setReview] = useState<{ info: CardInfo; raw: unknown } | null>(null);
 
   async function pick(side: Side, file: File | undefined) {
     if (!file) return;
@@ -26,7 +28,6 @@ export function CardCapture() {
         if (prev[side]) URL.revokeObjectURL(prev[side].url);
         return { ...prev, [side]: { blob, url: URL.createObjectURL(blob) } };
       });
-      setResult(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "사진을 열 수 없어요.");
     }
@@ -37,14 +38,12 @@ export function CardCapture() {
       if (prev[side]) URL.revokeObjectURL(prev[side].url);
       return { ...prev, [side]: null };
     });
-    setResult(null);
   }
 
   async function read() {
     if (!images.front) return;
     setReading(true);
     setError(null);
-    setResult(null);
     try {
       const form = new FormData();
       form.append("front", images.front.blob, "front.jpg");
@@ -55,16 +54,41 @@ export function CardCapture() {
       if (!res.ok || !data?.info) {
         throw new Error(data?.error ?? "글자를 읽지 못했어요.");
       }
-      setResult(data.info as CardInfo);
+      setReview({ info: data.info as CardInfo, raw: data.raw ?? null });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "글자를 읽지 못했어요.");
+      setError(
+        `${e instanceof Error ? e.message : "글자를 읽지 못했어요."} 아래 '직접 입력'으로 등록할 수도 있어요.`,
+      );
     } finally {
       setReading(false);
     }
   }
 
+  function resetAll() {
+    if (images.front) URL.revokeObjectURL(images.front.url);
+    if (images.back) URL.revokeObjectURL(images.back.url);
+    setImages({ front: null, back: null });
+    setReview(null);
+    setError(null);
+  }
+
+  if (review) {
+    return (
+      <ReviewForm
+        images={images}
+        initialInfo={review.info}
+        ocrRaw={review.raw}
+        onRetake={resetAll}
+        onSaved={() => {
+          resetAll();
+          router.push("/people");
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-5 px-5 py-5">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-5">
       <div className="grid grid-cols-2 gap-3">
         <PhotoSlot
           label="앞면"
@@ -105,21 +129,14 @@ export function CardCapture() {
         </p>
       )}
 
-      {result && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-500">읽은 결과 (아직 저장 안 됨)</h2>
-          <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
-            {CARD_FIELDS.map((f) => (
-              <div key={f.key} className="flex gap-3 px-4 py-2.5">
-                <dt className="w-20 shrink-0 text-sm text-gray-500">{f.label}</dt>
-                <dd className={`min-w-0 break-all ${result[f.key] ? "" : "text-gray-300"}`}>
-                  {result[f.key] || "(빈칸)"}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      <button
+        type="button"
+        onClick={() => setReview({ info: emptyCardInfo(), raw: null })}
+        disabled={reading}
+        className="flex items-center justify-center gap-1.5 py-2 text-sm text-gray-500 underline-offset-4 active:underline"
+      >
+        <PencilLine size={16} /> 글자 읽기 없이 직접 입력
+      </button>
     </div>
   );
 }

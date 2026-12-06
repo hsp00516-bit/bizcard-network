@@ -1,7 +1,6 @@
 import "server-only"; // 이 파일이 브라우저 쪽에 섞이면 빌드가 멈춘다 (API 키 보호)
 
-import { CARD_FIELDS, PHONE_FIELDS, type CardInfo } from "@/lib/card";
-import { normalizePhone } from "@/lib/format";
+import { CARD_FIELDS, cleanCardInfo, type CardInfo } from "@/lib/card";
 
 // 사용할 Gemini 모델 (앞에서부터 시도, 혼잡하면 다음 모델로)
 // 2026-12 측정: 최신 gemini-3.8-flash는 혼잡해서 39~90초 걸리거나 실패 →
@@ -107,15 +106,5 @@ export async function extractCardInfo(
   if (!text) throw lastError;
 
   const raw = JSON.parse(text) as Record<string, unknown>;
-
-  // 정리: 문자열만 받고 앞뒤 공백 제거, 전화번호 형식 통일
-  const info = Object.fromEntries(
-    CARD_FIELDS.map((f) => {
-      const v = typeof raw[f.key] === "string" ? (raw[f.key] as string).trim() : "";
-      return [f.key, PHONE_FIELDS.includes(f.key) ? normalizePhone(v) : v];
-    }),
-  ) as CardInfo;
-  info.email = info.email.toLowerCase();
-
-  return { info, raw, model: usedModel };
+  return { info: cleanCardInfo(raw), raw, model: usedModel };
 }
