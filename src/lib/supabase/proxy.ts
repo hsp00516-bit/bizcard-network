@@ -45,7 +45,7 @@ export async function updateSession(request: NextRequest) {
     return redirectKeepingCookies(request, response, "/login");
   }
   if (isLoggedIn && isPublic) {
-    return redirectKeepingCookies(request, response, "/");
+    return redirectKeepingCookies(request, response, "/people");
   }
   return response;
 }

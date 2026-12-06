@@ -23,7 +23,7 @@ export async function login(
     return { error: "이메일 또는 비밀번호가 맞지 않습니다.", email };
   }
 
-  redirect("/");
+  redirect("/people");
 }
 
 export async function logout() {
