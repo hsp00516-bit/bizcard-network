@@ -88,7 +88,11 @@ DB는 처음부터 5단계까지 확장해도 갈아엎지 않도록 설계한�
 거래처, 공급사, 협력 파트너, 공동연구, 정책 자문, 언론 홍보, 투자, 소개해 준 사람, 같은 조직 출신, 함께 만남
 
 ## 진행 상황
-- [ ] 0단계: 전체 DB 설계·화면 구성·폴더 구조 확정, Supabase 설정
+- [x] 0단계: 전체 DB 설계·화면 구성·폴더 구조 확정, Supabase 설정
+  - DB: `supabase/migrations/` (표 11개 + RLS + 분류 기본값 + authenticated 권한). Supabase SQL Editor에서 실행 완료
+  - 로그인(이메일+비밀번호), 로그인 안 하면 `/login`으로 보내는 `src/proxy.ts`, 확인용 임시 첫 화면
+  - Gemini 모델: 2026-12 기준 최신 Flash는 `gemini-3.8-flash`
+  - 참고: Next.js 16 — `middleware` 대신 `proxy`, Supabase 서버 연결 전 `await io()` 필요(Cache Components)
 - [ ] 1단계: 명함 수집
 - [ ] 2단계: 사람 정보
 - [ ] 3단계: 관계
