@@ -156,12 +156,20 @@ export function ReviewForm({
   ocrRaw,
   onRetake,
   onSaved,
+  progress,
+  notice,
+  retakeLabel = "다시 찍기",
+  saveLabel = "저장",
 }: {
   images: Images;
   initialInfo: CardInfo;
   ocrRaw: unknown;
   onRetake: () => void;
   onSaved: () => void;
+  progress?: string; // 여러 장 모드: "2 / 7"
+  notice?: string | null; // 예: 글자 읽기 실패 안내
+  retakeLabel?: string;
+  saveLabel?: string;
 }) {
   const [info, setInfo] = useState<CardInfo>(initialInfo);
   const [memo, setMemo] = useState("");
@@ -219,6 +227,19 @@ export function ReviewForm({
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5 px-5 py-5 md:grid md:grid-cols-2 md:items-start md:gap-8">
+      {(progress || notice) && (
+        <div className="flex flex-col gap-2 md:col-span-2">
+          {progress && (
+            <p className="text-sm font-semibold text-blue-700">
+              명함 확인 {progress}
+            </p>
+          )}
+          {notice && (
+            <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{notice}</p>
+          )}
+        </div>
+      )}
+
       {/* 사진: 휴대폰은 위, 넓은 화면은 왼쪽(스크롤해도 고정) */}
       {hasPhotos && (
         <section className="flex flex-col gap-2 md:sticky md:top-20">
@@ -306,7 +327,7 @@ export function ReviewForm({
             disabled={saving}
             className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
           >
-            <RotateCcw size={18} /> 다시 찍기
+            <RotateCcw size={18} /> {retakeLabel}
           </button>
           <button
             type="submit"
@@ -314,7 +335,7 @@ export function ReviewForm({
             className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-60"
           >
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-            {saving ? "저장 중…" : "저장"}
+            {saving ? "저장 중…" : saveLabel}
           </button>
         </div>
       </section>

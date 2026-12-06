@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImageIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
+import { Camera, ImageIcon, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
 import { resizeImage } from "@/lib/image";
+import { requestOcr } from "@/lib/ocr-client";
 import { ReviewForm } from "./review-form";
+import { BatchCapture } from "./batch-capture";
 
 export type Side = "front" | "back";
 export type Picked = { blob: Blob; url: string };
@@ -18,6 +20,8 @@ export function CardCapture() {
   const [error, setError] = useState<string | null>(null);
   // 확인 화면 상태 (null이면 사진 고르기 화면)
   const [review, setReview] = useState<{ info: CardInfo; raw: unknown } | null>(null);
+  // 여러 장 한꺼번에 모드
+  const [batch, setBatch] = useState(false);
 
   async function pick(side: Side, file: File | undefined) {
     if (!file) return;
@@ -45,16 +49,7 @@ export function CardCapture() {
     setReading(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.append("front", images.front.blob, "front.jpg");
-      if (images.back) form.append("back", images.back.blob, "back.jpg");
-
-      const res = await fetch("/api/ocr", { method: "POST", body: form });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.info) {
-        throw new Error(data?.error ?? "글자를 읽지 못했어요.");
-      }
-      setReview({ info: data.info as CardInfo, raw: data.raw ?? null });
+      setReview(await requestOcr(images.front.blob, images.back?.blob));
     } catch (e) {
       setError(
         `${e instanceof Error ? e.message : "글자를 읽지 못했어요."} 아래 '직접 입력'으로 등록할 수도 있어요.`,
@@ -70,6 +65,10 @@ export function CardCapture() {
     setImages({ front: null, back: null });
     setReview(null);
     setError(null);
+  }
+
+  if (batch) {
+    return <BatchCapture onExit={() => setBatch(false)} />;
   }
 
   if (review) {
@@ -137,6 +136,23 @@ export function CardCapture() {
       >
         <PencilLine size={16} /> 글자 읽기 없이 직접 입력
       </button>
+
+      <div className="border-t border-gray-100 pt-5">
+        <button
+          type="button"
+          onClick={() => {
+            resetAll();
+            setBatch(true);
+          }}
+          disabled={reading}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-base font-medium text-blue-700 active:bg-blue-100"
+        >
+          <ImagesIcon size={20} /> 여러 장 한꺼번에
+        </button>
+        <p className="mt-2 text-center text-xs text-gray-400">
+          행사에서 받은 명함을 앨범에서 여러 장 골라 한 번에 처리해요
+        </p>
+      </div>
     </div>
   );
 }
