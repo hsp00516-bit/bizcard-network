@@ -2,17 +2,9 @@
 
 import { useState } from "react";
 import { Loader2, RotateCcw, Save, X } from "lucide-react";
-import { CARD_FIELDS, type CardFieldKey, type CardInfo } from "@/lib/card";
+import { CARD_FIELDS, type CardInfo } from "@/lib/card";
+import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
 import type { Images, Side } from "./card-capture";
-
-// 항목별 휴대폰 키보드·입력 형식
-const INPUT_PROPS: Partial<Record<CardFieldKey, React.InputHTMLAttributes<HTMLInputElement>>> = {
-  mobile: { type: "tel", inputMode: "tel", placeholder: "010-1234-5678" },
-  phone: { type: "tel", inputMode: "tel" },
-  fax: { type: "tel", inputMode: "tel" },
-  email: { type: "email", inputMode: "email", autoCapitalize: "off" },
-  website: { type: "text", inputMode: "url", autoCapitalize: "off" },
-};
 
 type SaveMode = "" | "new" | "merge" | "overwrite";
 

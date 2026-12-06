@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { Mail, MessageSquare, Phone } from "lucide-react";
+import Link from "next/link";
+import { Mail, MessageSquare, Pencil, Phone, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
+import { ConfirmButton } from "@/components/confirm-button";
+import { deleteOldCard } from "./actions";
 
 export const metadata = { title: "사람 상세 · 명함 네트워크" };
 
@@ -119,8 +122,18 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
     <div className="flex flex-col gap-6 px-5 py-5">
       {/* 이름·소속·바로 연락 */}
       <section>
-        <h2 className="text-2xl font-bold">{person.name}</h2>
-        <p className="mt-1 text-gray-600">{affiliation || "소속 정보 없음"}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-bold">{person.name}</h2>
+            <p className="mt-1 text-gray-600">{affiliation || "소속 정보 없음"}</p>
+          </div>
+          <Link
+            href={`/people/${person.id}/edit`}
+            className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+          >
+            <Pencil size={15} /> 수정
+          </Link>
+        </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />
           <ContactButton
@@ -202,6 +215,17 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                   </p>
                 </div>
                 <CardPhotos photos={photosOf(c)} size="thumb" />
+                {!c.is_current && (
+                  <ConfirmButton
+                    title="예전 명함을 지울까요?"
+                    message={`${c.received_on}에 받은 명함과 사진이 지워지고 되돌릴 수 없어요.`}
+                    action={deleteOldCard.bind(null, person.id, c.id)}
+                    ariaLabel="예전 명함 삭제"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-400 active:bg-red-50 active:text-red-600"
+                  >
+                    <Trash2 size={18} />
+                  </ConfirmButton>
+                )}
               </li>
             ))}
           </ul>
