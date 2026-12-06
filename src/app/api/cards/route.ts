@@ -1,34 +1,72 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { cleanCardInfo, CARD_FIELDS } from "@/lib/card";
+import { cleanCardInfo, CARD_FIELDS, type CardInfo } from "@/lib/card";
 
 const BUCKET = "card-images";
 const MAX_BYTES = 8 * 1024 * 1024;
 
-// 확인 화면에서 고친 명함을 저장한다.
-// 1) 사람 등록 → 2) 명함 기록 → 3) 사진 올리기 → 4) 명함에 사진 위치 기록
-// 중간에 실패하면 앞에서 만든 것을 지워서 반쪽짜리 데이터가 남지 않게 한다.
+// 저장 방식
+// ""        : 먼저 중복 확인 (있으면 409로 후보를 돌려줌)
+// "new"     : 새 사람으로 저장
+// "merge"   : 기존 사람에 명함 이력으로 합치기 (예전 명함은 이력으로 남김)
+// "overwrite": 기존 사람의 현재 명함을 새 명함으로 바꾸기 (예전 명함·사진 삭제)
+type Mode = "" | "new" | "merge" | "overwrite";
+
+type Photo = { side: "front" | "back"; file: File };
+type Input = {
+  info: CardInfo;
+  memo: string | null;
+  receivedOn?: string;
+  ocrRaw: unknown;
+  photos: Photo[];
+};
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
-  }
+  if (!user) return fail("로그인이 필요해요.", 401);
 
   const form = await request.formData();
+  const parsed = parseInput(form);
+  if ("error" in parsed) return fail(parsed.error, 400);
+  const input = parsed;
 
-  // 입력값 정리
-  let info;
+  const mode = String(form.get("mode") ?? "") as Mode;
+  if (!["", "new", "merge", "overwrite"].includes(mode)) return fail("저장 방식이 올바르지 않아요.", 400);
+
+  // 1) 중복 확인
+  if (mode === "") {
+    const duplicates = await findDuplicates(supabase, input.info);
+    if (duplicates.length > 0) {
+      return NextResponse.json({ duplicates }, { status: 409 });
+    }
+  }
+
+  // 2) 새 사람으로 저장
+  if (mode === "" || mode === "new") {
+    return saveAsNewPerson(supabase, user.id, input);
+  }
+
+  // 3) 기존 사람에 합치기 / 덮어쓰기
+  const targetId = String(form.get("target_person_id") ?? "");
+  if (!targetId) return fail("합칠 사람을 골라 주세요.", 400);
+  return saveToExistingPerson(supabase, user.id, targetId, input, mode);
+}
+
+// ── 입력값 정리 ─────────────────────────────────────────────
+function parseInput(form: FormData): Input | { error: string } {
+  let info: CardInfo;
   try {
     info = cleanCardInfo(JSON.parse(String(form.get("info") ?? "{}")));
   } catch {
-    return NextResponse.json({ error: "입력값을 읽을 수 없어요." }, { status: 400 });
+    return { error: "입력값을 읽을 수 없어요." };
   }
-  if (!info.name) {
-    return NextResponse.json({ error: "이름을 입력해 주세요." }, { status: 400 });
-  }
+  if (!info.name) return { error: "이름을 입력해 주세요." };
 
   const memo = String(form.get("memo") ?? "").trim() || null;
   const receivedOnRaw = String(form.get("received_on") ?? "");
@@ -44,70 +82,206 @@ export async function POST(request: Request) {
     }
   }
 
-  const files: { side: "front" | "back"; file: File }[] = [];
+  const photos: Photo[] = [];
   for (const side of ["front", "back"] as const) {
     const file = form.get(side);
     if (!(file instanceof File) || file.size === 0) continue;
     if (!file.type.startsWith("image/") || file.size > MAX_BYTES) {
-      return NextResponse.json({ error: "사진 파일이 올바르지 않아요." }, { status: 400 });
+      return { error: "사진 파일이 올바르지 않아요." };
     }
-    files.push({ side, file });
+    photos.push({ side, file });
   }
 
-  // 빈 칸은 DB에 null로 저장
-  const fields = Object.fromEntries(CARD_FIELDS.map((f) => [f.key, info[f.key] || null]));
+  return { info, memo, receivedOn, ocrRaw, photos };
+}
 
-  // 1) 사람 등록
+// 빈 칸은 DB에 null로 저장
+function toDbFields(info: CardInfo) {
+  return Object.fromEntries(CARD_FIELDS.map((f) => [f.key, info[f.key] || null])) as Record<
+    keyof CardInfo,
+    string | null
+  >;
+}
+
+// ── 중복 찾기: 같은 휴대폰번호 또는 같은 이메일 ───────────────
+async function findDuplicates(supabase: SupabaseClient, info: CardInfo) {
+  const conditions: string[] = [];
+  // 값에 . @ - 같은 글자가 있어서 큰따옴표로 감싼다
+  if (info.mobile) conditions.push(`mobile.eq."${info.mobile.replace(/"/g, "")}"`);
+  if (info.email) conditions.push(`email.eq."${info.email.replace(/"/g, "")}"`);
+  if (conditions.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("people")
+    .select("id, name, company, title, mobile, email")
+    .eq("is_me", false)
+    .or(conditions.join(","))
+    .order("updated_at", { ascending: false })
+    .limit(5);
+  if (error) {
+    console.error("[중복 확인 실패]", error);
+    return [];
+  }
+
+  return (data ?? []).map((p) => ({
+    ...p,
+    matched: [
+      ...(info.mobile && p.mobile === info.mobile ? ["mobile"] : []),
+      ...(info.email && p.email?.toLowerCase() === info.email ? ["email"] : []),
+    ],
+  }));
+}
+
+// ── 사진 올리기 / 지우기 ──────────────────────────────────
+async function uploadPhotos(
+  supabase: SupabaseClient,
+  userId: string,
+  cardId: string,
+  photos: Photo[],
+  uploaded: string[],
+) {
+  const paths: Record<string, string> = {};
+  for (const { side, file } of photos) {
+    // 덮어쓰기 때 같은 경로와 겹치지 않도록 명함 ID 폴더를 쓴다
+    const path = `${userId}/${cardId}/${side}.jpg`;
+    const { error } = await supabase.storage
+      .from(BUCKET)
+      .upload(path, file, { contentType: file.type, upsert: false });
+    if (error) throw error;
+    uploaded.push(path);
+    paths[`${side}_image_path`] = path;
+  }
+  if (Object.keys(paths).length > 0) {
+    const { error } = await supabase.from("business_cards").update(paths).eq("id", cardId);
+    if (error) throw error;
+  }
+}
+
+async function removePhotos(supabase: SupabaseClient, paths: (string | null)[]) {
+  const list = paths.filter((p): p is string => Boolean(p));
+  if (list.length === 0) return;
+  const { error } = await supabase.storage.from(BUCKET).remove(list);
+  if (error) console.error("[사진 삭제 실패]", error);
+}
+
+// ── 새 사람으로 저장 ──────────────────────────────────────
+async function saveAsNewPerson(supabase: SupabaseClient, userId: string, input: Input) {
+  const fields = toDbFields(input.info);
+
   const { data: person, error: personError } = await supabase
     .from("people")
-    .insert({ ...fields, memo })
+    .insert({ ...fields, memo: input.memo })
     .select("id")
     .single();
   if (personError || !person) {
     console.error("[저장 실패: 사람]", personError);
-    return NextResponse.json({ error: "저장하지 못했어요. 다시 시도해 주세요." }, { status: 500 });
+    return fail("저장하지 못했어요. 다시 시도해 주세요.", 500);
   }
 
   const uploaded: string[] = [];
   try {
-    // 2) 명함 기록 (현재 명함)
     const { data: card, error: cardError } = await supabase
       .from("business_cards")
       .insert({
         person_id: person.id,
         ...fields,
-        ocr_raw: ocrRaw,
+        ocr_raw: input.ocrRaw,
         is_current: true,
-        ...(receivedOn ? { received_on: receivedOn } : {}),
+        ...(input.receivedOn ? { received_on: input.receivedOn } : {}),
       })
       .select("id")
       .single();
     if (cardError || !card) throw cardError ?? new Error("명함 기록 실패");
 
-    // 3) 사진 올리기: card-images/{내 ID}/{명함 ID}/front.jpg
-    const paths: Record<string, string> = {};
-    for (const { side, file } of files) {
-      const path = `${user.id}/${card.id}/${side}.jpg`;
-      const { error } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, file, { contentType: file.type, upsert: false });
-      if (error) throw error;
-      uploaded.push(path);
-      paths[`${side}_image_path`] = path;
-    }
-
-    // 4) 명함에 사진 위치 기록
-    if (uploaded.length > 0) {
-      const { error } = await supabase.from("business_cards").update(paths).eq("id", card.id);
-      if (error) throw error;
-    }
-
+    await uploadPhotos(supabase, userId, card.id, input.photos, uploaded);
     return NextResponse.json({ personId: person.id });
   } catch (e) {
     console.error("[저장 실패: 되돌리는 중]", e);
-    if (uploaded.length > 0) await supabase.storage.from(BUCKET).remove(uploaded);
+    await removePhotos(supabase, uploaded);
     // 사람을 지우면 그 사람의 명함 기록도 함께 지워진다 (on delete cascade)
     await supabase.from("people").delete().eq("id", person.id);
-    return NextResponse.json({ error: "저장하지 못했어요. 다시 시도해 주세요." }, { status: 500 });
+    return fail("저장하지 못했어요. 다시 시도해 주세요.", 500);
   }
+}
+
+// ── 기존 사람에 합치기 / 덮어쓰기 ──────────────────────────
+async function saveToExistingPerson(
+  supabase: SupabaseClient,
+  userId: string,
+  personId: string,
+  input: Input,
+  mode: "merge" | "overwrite",
+) {
+  const { data: person } = await supabase
+    .from("people")
+    .select("id, mobile, memo")
+    .eq("id", personId)
+    .eq("is_me", false)
+    .maybeSingle();
+  if (!person) return fail("합칠 사람을 찾을 수 없어요.", 404);
+
+  const { data: oldCard } = await supabase
+    .from("business_cards")
+    .select("id, front_image_path, back_image_path")
+    .eq("person_id", personId)
+    .eq("is_current", true)
+    .maybeSingle();
+
+  const fields = toDbFields(input.info);
+  const uploaded: string[] = [];
+  let newCardId: string | null = null;
+
+  try {
+    // 1) 예전 현재 명함 → 이력으로 (현재 명함은 한 사람당 1장만 가능)
+    if (oldCard) {
+      const { error } = await supabase
+        .from("business_cards")
+        .update({ is_current: false })
+        .eq("id", oldCard.id);
+      if (error) throw error;
+    }
+
+    // 2) 새 명함 = 현재 명함
+    const { data: card, error: cardError } = await supabase
+      .from("business_cards")
+      .insert({
+        person_id: personId,
+        ...fields,
+        ocr_raw: input.ocrRaw,
+        is_current: true,
+        ...(input.receivedOn ? { received_on: input.receivedOn } : {}),
+      })
+      .select("id")
+      .single();
+    if (cardError || !card) throw cardError ?? new Error("명함 기록 실패");
+    newCardId = card.id;
+
+    // 3) 사진
+    await uploadPhotos(supabase, userId, card.id, input.photos, uploaded);
+
+    // 4) 사람 정보를 새 명함 기준으로 (휴대폰이 비었으면 기존 번호 유지, 메모는 이어 붙이기)
+    const memo = [person.memo, input.memo].filter(Boolean).join("\n\n") || null;
+    const { error: personError } = await supabase
+      .from("people")
+      .update({ ...fields, mobile: fields.mobile ?? person.mobile, memo })
+      .eq("id", personId);
+    if (personError) throw personError;
+  } catch (e) {
+    console.error("[저장 실패: 되돌리는 중]", e);
+    await removePhotos(supabase, uploaded);
+    if (newCardId) await supabase.from("business_cards").delete().eq("id", newCardId);
+    if (oldCard) {
+      await supabase.from("business_cards").update({ is_current: true }).eq("id", oldCard.id);
+    }
+    return fail("저장하지 못했어요. 다시 시도해 주세요.", 500);
+  }
+
+  // 5) 덮어쓰기: 예전 명함과 사진 삭제 (새 명함 저장이 모두 끝난 뒤에)
+  if (mode === "overwrite" && oldCard) {
+    const { error } = await supabase.from("business_cards").delete().eq("id", oldCard.id);
+    if (error) console.error("[예전 명함 삭제 실패]", error);
+    else await removePhotos(supabase, [oldCard.front_image_path, oldCard.back_image_path]);
+  }
+
+  return NextResponse.json({ personId });
 }

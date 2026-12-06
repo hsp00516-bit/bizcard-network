@@ -14,6 +14,144 @@ const INPUT_PROPS: Partial<Record<CardFieldKey, React.InputHTMLAttributes<HTMLIn
   website: { type: "text", inputMode: "url", autoCapitalize: "off" },
 };
 
+type SaveMode = "" | "new" | "merge" | "overwrite";
+
+type Duplicate = {
+  id: string;
+  name: string;
+  company: string | null;
+  title: string | null;
+  mobile: string | null;
+  email: string | null;
+  matched: ("mobile" | "email")[];
+};
+
+// 이미 등록된 사람이 있을 때 고르는 창
+function DuplicateDialog({
+  duplicates,
+  saving,
+  onChoose,
+  onCancel,
+}: {
+  duplicates: Duplicate[];
+  saving: boolean;
+  onChoose: (mode: SaveMode, targetPersonId?: string) => void;
+  onCancel: () => void;
+}) {
+  const [targetId, setTargetId] = useState(duplicates[0].id);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 md:items-center">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dup-title"
+        className="w-full max-w-md rounded-t-2xl bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 md:rounded-2xl"
+      >
+        <h2 id="dup-title" className="mb-1 text-lg font-bold">
+          이미 등록된 사람이 있어요
+        </h2>
+        <p className="mb-4 text-sm text-gray-500">
+          {duplicates.length > 1 ? "합칠 사람을 고른 뒤 " : ""}어떻게 저장할지 골라 주세요.
+        </p>
+
+        <ul className="mb-5 flex flex-col gap-2">
+          {duplicates.map((d) => (
+            <li key={d.id}>
+              <label
+                className={`flex cursor-pointer gap-3 rounded-xl border px-4 py-3 ${
+                  targetId === d.id ? "border-blue-500 bg-blue-50" : "border-gray-200"
+                }`}
+              >
+                {duplicates.length > 1 && (
+                  <input
+                    type="radio"
+                    name="dup-target"
+                    checked={targetId === d.id}
+                    onChange={() => setTargetId(d.id)}
+                    className="mt-1"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {d.name}
+                    <span className="font-normal text-gray-500">
+                      {[d.company, d.title].filter(Boolean).map((s) => ` · ${s}`)}
+                    </span>
+                  </p>
+                  <p className="text-sm text-blue-700">
+                    {d.matched.includes("mobile") && `같은 휴대폰 ${d.mobile}`}
+                    {d.matched.length === 2 && " · "}
+                    {d.matched.includes("email") && `같은 이메일 ${d.email}`}
+                  </p>
+                </div>
+              </label>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-2">
+          <ChoiceButton
+            primary
+            disabled={saving}
+            onClick={() => onChoose("merge", targetId)}
+            title="명함 이력으로 합치기"
+            desc="이직·승진 등 새 명함. 예전 명함은 이력으로 남아요."
+          />
+          <ChoiceButton
+            disabled={saving}
+            onClick={() => onChoose("overwrite", targetId)}
+            title="덮어쓰기"
+            desc="같은 명함을 다시 찍었을 때. 예전 명함과 사진은 지워져요."
+          />
+          <ChoiceButton
+            disabled={saving}
+            onClick={() => onChoose("new")}
+            title="다른 사람으로 새로 저장"
+            desc="공용 이메일, 동명이인 등 다른 사람일 때"
+          />
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={saving}
+            className="mt-1 h-11 text-base text-gray-500"
+          >
+            {saving ? "저장 중…" : "취소"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChoiceButton({
+  title,
+  desc,
+  primary,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  desc: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`rounded-xl px-4 py-3 text-left disabled:opacity-60 ${
+        primary ? "bg-blue-600 text-white active:bg-blue-700" : "border border-gray-300 active:bg-gray-50"
+      }`}
+    >
+      <p className="font-semibold">{title}</p>
+      <p className={`text-xs ${primary ? "text-blue-100" : "text-gray-500"}`}>{desc}</p>
+    </button>
+  );
+}
+
 function todayLocal() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
@@ -41,12 +179,13 @@ export function ReviewForm({
   const [zoom, setZoom] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 중복 후보 (있으면 선택 창을 띄움)
+  const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null);
 
   const hasPhotos = Boolean(images.front || images.back);
   const shown = images[side];
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(mode: SaveMode, targetPersonId?: string) {
     if (!info.name.trim()) {
       setError("이름을 입력해 주세요.");
       return;
@@ -58,18 +197,32 @@ export function ReviewForm({
       form.append("info", JSON.stringify(info));
       form.append("memo", memo);
       form.append("received_on", receivedOn);
+      form.append("mode", mode);
+      if (targetPersonId) form.append("target_person_id", targetPersonId);
       if (ocrRaw) form.append("ocr_raw", JSON.stringify(ocrRaw));
       if (images.front) form.append("front", images.front.blob, "front.jpg");
       if (images.back) form.append("back", images.back.blob, "back.jpg");
 
       const res = await fetch("/api/cards", { method: "POST", body: form });
       const data = await res.json().catch(() => null);
+      if (res.status === 409 && data?.duplicates) {
+        setDuplicates(data.duplicates as Duplicate[]);
+        setSaving(false);
+        return;
+      }
       if (!res.ok) throw new Error(data?.error ?? "저장하지 못했어요.");
+      setDuplicates(null);
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했어요.");
+      setDuplicates(null);
       setSaving(false);
     }
+  }
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    submit("");
   }
 
   return (
@@ -173,6 +326,15 @@ export function ReviewForm({
           </button>
         </div>
       </section>
+
+      {duplicates && (
+        <DuplicateDialog
+          duplicates={duplicates}
+          saving={saving}
+          onChoose={(mode, id) => submit(mode, id)}
+          onCancel={() => setDuplicates(null)}
+        />
+      )}
 
       {/* 사진 크게 보기 */}
       {zoom && shown && (
