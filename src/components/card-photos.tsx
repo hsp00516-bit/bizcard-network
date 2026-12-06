@@ -1,20 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { ImagePlay, X } from "lucide-react";
+import { CardPhotoEditor } from "@/components/card-photo-editor";
 
-type Photo = { label: string; url: string };
+type Photo = { label: string; url: string; side: "front" | "back" };
 
 // 명함 사진 보기: 앞면/뒷면 전환 + 누르면 크게 보기
 export function CardPhotos({
   photos,
   size = "large",
+  cardId,
 }: {
   photos: Photo[];
   size?: "large" | "thumb";
+  cardId?: string; // 있으면 "사진 고치기" 버튼을 보여 줌
 }) {
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   if (photos.length === 0) {
     return size === "large" ? (
@@ -55,6 +59,15 @@ export function CardPhotos({
             {/* eslint-disable-next-line @next/next/no-img-element -- 비공개 저장소의 임시 주소 */}
             <img src={shown.url} alt={`명함 ${shown.label}`} className="max-h-72 w-full object-contain" />
           </button>
+          {cardId && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex h-9 items-center justify-center gap-1.5 self-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+            >
+              <ImagePlay size={16} /> {shown.label} 사진 고치기 (돌리기·자르기)
+            </button>
+          )}
         </div>
       ) : (
         <div className="flex gap-1.5">
@@ -71,6 +84,17 @@ export function CardPhotos({
             </button>
           ))}
         </div>
+      )}
+
+      {editing && cardId && (
+        <CardPhotoEditor
+          key={shown.url}
+          cardId={cardId}
+          side={shown.side}
+          label={shown.label}
+          url={shown.url}
+          onClose={() => setEditing(false)}
+        />
       )}
 
       {zoom && (

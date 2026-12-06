@@ -91,11 +91,11 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   }
   const photosOf = (c: Card) =>
     [
-      { label: "앞면", path: c.front_image_path },
-      { label: "뒷면", path: c.back_image_path },
+      { label: "앞면", side: "front" as const, path: c.front_image_path },
+      { label: "뒷면", side: "back" as const, path: c.back_image_path },
     ]
       .filter((p) => p.path && urlByPath.has(p.path))
-      .map((p) => ({ label: p.label, url: urlByPath.get(p.path!)! }));
+      .map((p) => ({ label: p.label, side: p.side, url: urlByPath.get(p.path!)! }));
 
   const currentCard = cards.find((c) => c.is_current) ?? null;
   const history = cards.filter((c) => c !== currentCard);
@@ -149,7 +149,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       <section>
         <h3 className="mb-2 text-sm font-semibold text-gray-500">현재 명함</h3>
         {currentCard ? (
-          <CardPhotos photos={photosOf(currentCard)} />
+          <CardPhotos photos={photosOf(currentCard)} cardId={currentCard.id} />
         ) : (
           <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-400">등록된 명함이 없어요</p>
         )}
