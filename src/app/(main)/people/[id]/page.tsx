@@ -1,0 +1,234 @@
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { Mail, MessageSquare, Phone } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { CardPhotos } from "@/components/card-photos";
+
+export const metadata = { title: "사람 상세 · 명함 네트워크" };
+
+const BUCKET = "card-images";
+const SIGNED_URL_SECONDS = 60 * 60; // 비공개 사진 임시 주소 유효시간: 1시간
+
+export default function PersonPage({ params }: PageProps<"/people/[id]">) {
+  return (
+    <>
+      <PageHeader title="사람" back={{ href: "/people", label: "사람 목록" }} />
+      <Suspense fallback={<p className="px-5 py-8 text-gray-500">불러오는 중…</p>}>
+        <PersonDetail params={params} />
+      </Suspense>
+    </>
+  );
+}
+
+type Person = {
+  id: string;
+  name: string;
+  company: string | null;
+  department: string | null;
+  title: string | null;
+  mobile: string | null;
+  phone: string | null;
+  fax: string | null;
+  email: string | null;
+  address: string | null;
+  website: string | null;
+  memo: string | null;
+  created_at: string;
+};
+
+type Card = {
+  id: string;
+  company: string | null;
+  department: string | null;
+  title: string | null;
+  received_on: string;
+  is_current: boolean;
+  front_image_path: string | null;
+  back_image_path: string | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["params"] }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [{ data: person }, { data: cardsData }] = await Promise.all([
+    supabase
+      .from("people")
+      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, created_at")
+      .eq("id", id)
+      .eq("is_me", false)
+      .maybeSingle<Person>(),
+    supabase
+      .from("business_cards")
+      .select("id, company, department, title, received_on, is_current, front_image_path, back_image_path")
+      .eq("person_id", id)
+      .order("is_current", { ascending: false })
+      .order("received_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+  ]);
+  if (!person) notFound();
+
+  const cards = (cardsData ?? []) as Card[];
+
+  // 비공개 사진 → 1시간짜리 임시 주소
+  const paths = cards.flatMap((c) => [c.front_image_path, c.back_image_path]).filter((p): p is string => Boolean(p));
+  const urlByPath = new Map<string, string>();
+  if (paths.length > 0) {
+    const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
+  }
+  const photosOf = (c: Card) =>
+    [
+      { label: "앞면", path: c.front_image_path },
+      { label: "뒷면", path: c.back_image_path },
+    ]
+      .filter((p) => p.path && urlByPath.has(p.path))
+      .map((p) => ({ label: p.label, url: urlByPath.get(p.path!)! }));
+
+  const currentCard = cards.find((c) => c.is_current) ?? null;
+  const history = cards.filter((c) => c !== currentCard);
+
+  const affiliation = [person.company, person.department, person.title].filter(Boolean).join(" · ");
+  const website = person.website
+    ? /^https?:\/\//i.test(person.website)
+      ? person.website
+      : `https://${person.website}`
+    : null;
+
+  const infoRows: { label: string; value: string | null; href?: string }[] = [
+    { label: "휴대폰", value: person.mobile, href: person.mobile ? `tel:${person.mobile}` : undefined },
+    { label: "전화", value: person.phone, href: person.phone ? `tel:${person.phone}` : undefined },
+    { label: "팩스", value: person.fax },
+    { label: "이메일", value: person.email, href: person.email ? `mailto:${person.email}` : undefined },
+    { label: "주소", value: person.address },
+    { label: "웹사이트", value: person.website, href: website ?? undefined },
+  ];
+
+  const callNumber = person.mobile ?? person.phone;
+
+  return (
+    <div className="flex flex-col gap-6 px-5 py-5">
+      {/* 이름·소속·바로 연락 */}
+      <section>
+        <h2 className="text-2xl font-bold">{person.name}</h2>
+        <p className="mt-1 text-gray-600">{affiliation || "소속 정보 없음"}</p>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />
+          <ContactButton
+            href={person.mobile ? `sms:${person.mobile}` : null}
+            icon={<MessageSquare size={20} />}
+            label="문자"
+          />
+          <ContactButton href={person.email ? `mailto:${person.email}` : null} icon={<Mail size={20} />} label="메일" />
+        </div>
+      </section>
+
+      {/* 현재 명함 사진 */}
+      <section>
+        <h3 className="mb-2 text-sm font-semibold text-gray-500">현재 명함</h3>
+        {currentCard ? (
+          <CardPhotos photos={photosOf(currentCard)} />
+        ) : (
+          <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-400">등록된 명함이 없어요</p>
+        )}
+      </section>
+
+      {/* 연락처 정보 */}
+      <section>
+        <h3 className="mb-2 text-sm font-semibold text-gray-500">정보</h3>
+        <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          {infoRows.map((row) => (
+            <div key={row.label} className="flex gap-3 px-4 py-2.5">
+              <dt className="w-16 shrink-0 text-sm text-gray-500">{row.label}</dt>
+              <dd className="min-w-0 break-all">
+                {row.value ? (
+                  row.href ? (
+                    <a
+                      href={row.href}
+                      className="text-blue-700 underline-offset-2 active:underline"
+                      {...(row.label === "웹사이트" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    >
+                      {row.value}
+                    </a>
+                  ) : (
+                    row.value
+                  )
+                ) : (
+                  <span className="text-gray-300">-</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* 메모 */}
+      <section>
+        <h3 className="mb-2 text-sm font-semibold text-gray-500">메모</h3>
+        <p className="whitespace-pre-wrap rounded-2xl border border-gray-200 px-4 py-3">
+          {person.memo || <span className="text-gray-300">메모가 없어요</span>}
+        </p>
+      </section>
+
+      {/* 명함 이력 */}
+      <section>
+        <h3 className="mb-2 text-sm font-semibold text-gray-500">명함 이력 ({cards.length}장)</h3>
+        {history.length === 0 ? (
+          <p className="text-sm text-gray-400">예전 명함은 없어요. 이직·승진으로 새 명함을 받으면 여기에 쌓여요.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+            {cards.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-gray-500">
+                    {c.received_on}
+                    {c.is_current && (
+                      <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700">
+                        현재
+                      </span>
+                    )}
+                  </p>
+                  <p className="truncate">
+                    {[c.company, c.department, c.title].filter(Boolean).join(" · ") || "소속 정보 없음"}
+                  </p>
+                </div>
+                <CardPhotos photos={photosOf(c)} size="thumb" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="text-center text-xs text-gray-400">
+        등록일 {new Date(person.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}
+      </p>
+    </div>
+  );
+}
+
+function ContactButton({ href, icon, label }: { href: string | null; icon: React.ReactNode; label: string }) {
+  const base = "flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-medium";
+  if (!href) {
+    return (
+      <span className={`${base} bg-gray-50 text-gray-300`} aria-disabled="true">
+        {icon}
+        {label}
+      </span>
+    );
+  }
+  return (
+    <a href={href} className={`${base} bg-blue-50 text-blue-700 active:bg-blue-100`}>
+      {icon}
+      {label}
+    </a>
+  );
+}

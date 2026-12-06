@@ -1,18 +1,24 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, Contact } from "lucide-react";
+import { ChevronRight, Contact, SearchX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Notice, PageHeader } from "@/components/page-header";
+import { SearchBox, SearchBoxFallback } from "./search-box";
 
 export const metadata = { title: "사람 · 명함 네트워크" };
 
-export default function PeoplePage() {
+export default function PeoplePage({ searchParams }: PageProps<"/people">) {
   return (
     <>
       <PageHeader title="사람" />
+      <div className="px-5 pt-3">
+        <Suspense fallback={<SearchBoxFallback />}>
+          <SearchBox />
+        </Suspense>
+      </div>
       <Suspense fallback={<p className="px-5 py-8 text-gray-500">불러오는 중…</p>}>
-        <PeopleList />
+        <PeopleList searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -25,18 +31,38 @@ type PersonRow = {
   title: string | null;
 };
 
-async function PeopleList() {
+// 이름·회사·휴대폰·전화에서 찾기.
+// 숫자만 친 경우(하이픈 없이)는 저장된 010-1234-5678 의 하이픈을 건너뛰며 찾는다.
+function buildSearchFilter(query: string) {
+  const safe = query.replace(/["\\]/g, "").slice(0, 50);
+  const conditions = ["name", "company", "mobile", "phone"].map((c) => `${c}.ilike."%${safe}%"`);
+
+  const digits = query.replace(/[\s\-.()]/g, "");
+  if (/^\d{3,}$/.test(digits)) {
+    const pattern = digits.split("").join("-?"); // 5432 → 5-?4-?3-?2
+    conditions.push(`mobile.match."${pattern}"`, `phone.match."${pattern}"`);
+  }
+  return conditions.join(",");
+}
+
+async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">["searchParams"] }) {
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim() : "";
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data, error } = await supabase
+  let request = supabase
     .from("people")
     .select("id, name, company, title")
     .eq("is_me", false)
     .order("name");
+  if (query) request = request.or(buildSearchFilter(query));
+
+  const { data, error } = await request;
 
   if (error) {
     return (
@@ -47,6 +73,14 @@ async function PeopleList() {
   }
 
   const people = (data ?? []) as PersonRow[];
+
+  if (people.length === 0 && query) {
+    return (
+      <Notice icon={<SearchX size={48} strokeWidth={1.5} />} title="검색 결과가 없어요">
+        &lsquo;{query}&rsquo;와 맞는 사람을 찾지 못했어요.
+      </Notice>
+    );
+  }
 
   if (people.length === 0) {
     return (
@@ -64,7 +98,9 @@ async function PeopleList() {
 
   return (
     <>
-      <p className="px-5 pt-3 text-sm text-gray-500">총 {people.length}명</p>
+      <p className="px-5 pt-3 text-sm text-gray-500">
+        {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
+      </p>
       <ul className="divide-y divide-gray-100">
         {people.map((p) => (
           <li key={p.id}>
