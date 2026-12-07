@@ -32,15 +32,19 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
   async function pick(side: Side, file: File | undefined) {
     if (!file) return;
     setError(null);
+    let picked: Picked;
     try {
       const blob = await resizeImage(file);
-      setImages((prev) => {
-        if (prev[side]) URL.revokeObjectURL(prev[side].url);
-        return { ...prev, [side]: { blob, url: URL.createObjectURL(blob) } };
-      });
+      picked = { blob, url: URL.createObjectURL(blob) };
     } catch (e) {
       setError(e instanceof Error ? e.message : "사진을 열 수 없어요.");
+      return;
     }
+    if (images[side]) URL.revokeObjectURL(images[side].url);
+    const next = { ...images, [side]: picked };
+    setImages(next);
+    // 앞면을 찍으면 '글자 읽기'를 누르지 않아도 바로 읽기 시작 (뒷면을 먼저 찍었으면 같이 읽음)
+    if (side === "front") void read(next);
   }
 
   function remove(side: Side) {
@@ -50,15 +54,15 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
     });
   }
 
-  async function read() {
-    if (!images.front) return;
+  async function read(current: Images = images) {
+    if (!current.front || reading) return;
     setReading(true);
     setError(null);
     try {
-      const { info, raw, crop } = await requestOcr(images.front.blob, images.back?.blob);
+      const { info, raw, crop } = await requestOcr(current.front.blob, current.back?.blob);
       const [front, back] = await Promise.all([
-        withCrop(images.front, crop.front),
-        images.back ? withCrop(images.back, crop.back) : null,
+        withCrop(current.front, crop.front),
+        current.back ? withCrop(current.back, crop.back) : null,
       ]);
       setReview({ info, raw, images: { front, back } });
     } catch (e) {
@@ -119,7 +123,7 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
       <section className="card flex flex-col gap-4 p-4">
       <div>
         <h2 className="font-bold">{forMe ? "내 명함 등록" : "명함 한 장 등록"}</h2>
-        <p className="mt-0.5 text-sm text-gray-500">밝은 곳에서 명함이 화면에 꽉 차게 찍으면 더 잘 읽어요</p>
+        <p className="mt-0.5 text-sm text-gray-500">앞면을 찍으면 바로 글자를 읽어요. 뒷면도 있으면 뒷면을 먼저 찍어 주세요.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <PhotoSlot
@@ -140,7 +144,7 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
 
       <button
         type="button"
-        onClick={read}
+        onClick={() => read()}
         disabled={!images.front || reading}
         className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
       >
