@@ -49,6 +49,7 @@ type PersonRow = {
   org_type_id: string | null;
   ai_suggestion: unknown;
   created_at: string;
+  is_favorite: boolean;
 };
 
 type Section = { key: string; anchor?: string; title: string; people: PersonRow[] };
@@ -112,7 +113,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   let request = supabase
     .from("people")
-    .select("id, name, company, title, org_type_id, ai_suggestion, created_at")
+    .select("id, name, company, title, org_type_id, ai_suggestion, created_at, is_favorite")
     .eq("is_me", false);
   if (query) request = request.or(buildSearchFilter(query));
 
@@ -186,7 +187,10 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
   }
 
   const sections = buildSections(people, sort);
-  const indexKeys = sort === "name" ? sections.map((s) => s.key) : [];
+  // 즐겨찾기는 맨 위에 한 번 더 모아서 보여 준다 (아래 원래 자리에도 그대로 있음)
+  const favorites = people.filter((p) => p.is_favorite).sort((a, b) => ko(a.name, b.name));
+  if (favorites.length > 0) sections.unshift({ key: "__favorites", title: "★ 즐겨찾기", people: favorites });
+  const indexKeys = sort === "name" ? sections.filter((s) => s.anchor).map((s) => s.key) : [];
 
   return (
     <>

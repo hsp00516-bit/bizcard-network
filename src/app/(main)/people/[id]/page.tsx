@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
 import { CardHero } from "@/components/card-hero";
 import { DetailTabs, type TabKey } from "./detail-tabs";
+import { FavoriteButton } from "./favorite-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteOldCard } from "./actions";
 import { PageSkeleton } from "@/components/skeleton";
@@ -48,6 +49,7 @@ type Person = {
   role_id: string | null;
   ai_suggestion: AiSuggestion | null;
   created_at: string;
+  is_favorite: boolean;
 };
 
 type RelPerson = { id: string; name: string; company: string | null };
@@ -104,7 +106,7 @@ async function PersonDetail({
     await Promise.all([
     supabase
       .from("people")
-      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, ai_suggestion, created_at")
+      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, ai_suggestion, created_at, is_favorite")
       .eq("id", id)
       .eq("is_me", false)
       .maybeSingle<Person>(),
@@ -464,13 +466,16 @@ async function PersonDetail({
                 </span>
               )}
             </div>
-            <Link
-              href={`/people/${person.id}/edit`}
-              aria-label="사람 정보 수정"
-              className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
-            >
-              <Pencil size={15} /> 수정
-            </Link>
+            <div className="flex shrink-0 items-center gap-1">
+              <FavoriteButton personId={person.id} initial={person.is_favorite} />
+              <Link
+                href={`/people/${person.id}/edit`}
+                aria-label="사람 정보 수정"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+              >
+                <Pencil size={15} /> 수정
+              </Link>
+            </div>
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2 border-t border-gray-100 pt-4">
             <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />

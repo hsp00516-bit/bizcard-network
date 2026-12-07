@@ -117,3 +117,20 @@ export async function deleteOldCard(personId: string, cardId: string): Promise<E
   revalidatePath("/people", "layout");
   return undefined;
 }
+
+// ── 즐겨찾기 켜기/끄기 ──────────────────────────────────────
+export async function setFavorite(personId: string, favorite: boolean): Promise<EditState> {
+  if (!UUID.test(personId)) return { error: "잘못된 요청이에요." };
+  const supabase = await requireUser();
+  const { error } = await supabase
+    .from("people")
+    .update({ is_favorite: favorite })
+    .eq("id", personId)
+    .eq("is_me", false);
+  if (error) {
+    console.error("[즐겨찾기 실패]", error);
+    return { error: "저장하지 못했어요." };
+  }
+  revalidatePath("/people", "layout");
+  return undefined;
+}
