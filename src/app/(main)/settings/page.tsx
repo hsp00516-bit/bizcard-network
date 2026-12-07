@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
 import { GoogleSection } from "./google-section";
 import { BackupSection } from "./backup-section";
+import { PushSection } from "./push-section";
 import { BlockSkeleton } from "@/components/skeleton";
 import { MyCardSection } from "./my-card-section";
 
@@ -31,6 +32,11 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
               <AccountEmail />
             </Suspense>
           </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">알림</h2>
+          <PushSection />
         </section>
 
         <section>
