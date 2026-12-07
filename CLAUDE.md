@@ -107,6 +107,7 @@ DB는 처음부터 5단계까지 확장해도 갈아엎지 않도록 설계한�
   - 명함 자동 자르기: Gemini가 네 모서리·글자 방향 반환 → 브라우저에서 원근 보정(기본 모델 답일 때만). 방향이 틀리면 확인 화면 "돌리기" 버튼. 저장된 명함도 사람 상세에서 사진 고치기(돌리기·자르기) 가능
 - [x] 배포: https://bizcard-network.vercel.app (Vercel, GitHub `hsp00516-bit/bizcard-network` 비공개 main 브랜치 push 시 자동 배포)
   - 휴대폰 홈 화면 앱(PWA) 설정 완료. Vercel 환경변수 3개(.env.local과 동일)
+  - 서버 지역: `vercel.json` regions=icn1(서울). 기본값(미국 동부)일 때는 서울 DB 왕복으로 화면마다 1~2초 늦었음 (2026-12-07 고침, 0.2초대)
   - Supabase Auth Site URL / Redirect URLs에 배포 주소 등록
 - [x] 2단계: 사람 정보 (2026-12-07 완료)
   - 만남 기록(날짜·행사·장소·메모), 행사명+날짜가 같으면 같은 행사로 묶음
