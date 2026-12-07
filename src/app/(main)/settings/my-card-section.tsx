@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Camera, IdCard, Mail, Pencil, Phone } from "lucide-react";
+import { headers } from "next/headers";
+import { Camera, Globe, IdCard, Mail, Pencil, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { CardHero } from "@/components/card-hero";
 import { MyCardShare } from "./my-card-share";
+import { PublicCardControls } from "./public-card-controls";
+import { isShareKey } from "@/lib/share-fields";
 
 const BUCKET = "card-images";
 const SIGNED_URL_SECONDS = 60 * 60;
@@ -117,6 +120,47 @@ export async function MyCardSection() {
       <div className="card p-4">
         <MyCardShare me={me} />
       </div>
+      <PublicCardBox />
     </section>
+  );
+}
+
+// 공개 명함 링크 (로그인 없이 내 명함 1장만 볼 수 있는 주소)
+async function PublicCardBox() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("public_cards")
+    .select("slug, enabled, data, updated_at")
+    .maybeSingle<{ slug: string; enabled: boolean; data: Record<string, unknown>; updated_at: string }>();
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const link = data?.enabled && host ? `${proto}://${host}/c/${data.slug}` : null;
+  // 지금 공개 중인 항목: 값이 들어 있는 칸 (회사·부서는 company로)
+  const chosen = data
+    ? Object.entries(data.data)
+        .filter(([, v]) => v)
+        .map(([k]) => (k === "department" ? "company" : k))
+        .filter(isShareKey)
+    : null;
+
+  return (
+    <div className="card p-4">
+      <h3 className="mb-3 flex items-center gap-2 font-bold">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <Globe size={16} />
+        </span>
+        공개 명함 링크
+        {link && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">공개 중</span>}
+      </h3>
+      {error ? (
+        <p className="text-sm text-amber-700">
+          DB 추가가 필요해요. Supabase에서 공개 명함 SQL(20261208000000_public_card.sql)을 실행해 주세요.
+        </p>
+      ) : (
+        <PublicCardControls link={link} chosen={data?.enabled ? chosen : null} updatedAt={data?.enabled ? data.updated_at : null} />
+      )}
+    </div>
   );
 }

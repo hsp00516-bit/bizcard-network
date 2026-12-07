@@ -4,21 +4,12 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ChevronDown, Loader2, QrCode, Share2, X } from "lucide-react";
 import { toVcard, type VcardPerson } from "@/lib/vcard";
+import { pickShareFields, SHARE_DEFAULTS, SHARE_OPTIONS, type ShareKey } from "@/lib/share-fields";
 
-// QR·공유에 넣을 수 있는 항목 (이름은 항상 넣음, 메모·사진은 아예 없음)
-const OPTIONS = [
-  { key: "company", label: "회사·부서", on: true },
-  { key: "title", label: "직함", on: true },
-  { key: "mobile", label: "휴대폰", on: true },
-  { key: "phone", label: "회사 전화", on: true },
-  { key: "email", label: "이메일", on: true },
-  { key: "fax", label: "팩스", on: false },
-  { key: "address", label: "주소", on: false },
-  { key: "website", label: "웹사이트", on: false },
-] as const;
-type OptionKey = (typeof OPTIONS)[number]["key"];
+const OPTIONS = SHARE_OPTIONS;
+type OptionKey = ShareKey;
 const STORAGE_KEY = "my-card-share-fields";
-const DEFAULTS = Object.fromEntries(OPTIONS.map((o) => [o.key, o.on])) as Record<OptionKey, boolean>;
+const DEFAULTS = SHARE_DEFAULTS;
 
 function loadChoice(): Record<OptionKey, boolean> {
   try {
@@ -26,22 +17,6 @@ function loadChoice(): Record<OptionKey, boolean> {
     if (saved && typeof saved === "object") return { ...DEFAULTS, ...saved };
   } catch {}
   return DEFAULTS;
-}
-
-// 고른 항목만 남긴 내 정보
-function pickFields(me: VcardPerson, on: Record<OptionKey, boolean>): VcardPerson {
-  return {
-    name: me.name,
-    company: on.company ? me.company : null,
-    department: on.company ? me.department : null,
-    title: on.title ? me.title : null,
-    mobile: on.mobile ? me.mobile : null,
-    phone: on.phone ? me.phone : null,
-    fax: on.fax ? me.fax : null,
-    email: on.email ? me.email : null,
-    address: on.address ? me.address : null,
-    website: on.website ? me.website : null,
-  };
 }
 
 // 카톡·문자에 글로 보낼 때
@@ -78,7 +53,7 @@ export function MyCardShare({ me }: { me: VcardPerson }) {
     });
   }
 
-  const card = pickFields(me, on);
+  const card = pickShareFields(me, on);
 
   async function share() {
     setMessage(null);

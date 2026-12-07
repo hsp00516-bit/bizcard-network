@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // 로그인 없이 들어갈 수 있는 주소
 const PUBLIC_PATHS = ["/login"];
+// 로그인 여부와 상관없이 누구나 여는 주소: 공개 명함 링크 (보안 규칙 예외, 내 명함 1장만)
+const OPEN_PATHS = ["/c/"];
 
 // 모든 요청 앞에서 실행되는 문지기:
 // 1) 로그인 상태를 갱신해서 계속 유지시키고
@@ -39,6 +41,7 @@ export async function updateSession(request: NextRequest) {
   const isLoggedIn = Boolean(data?.claims);
 
   const path = request.nextUrl.pathname;
+  if (OPEN_PATHS.some((p) => path.startsWith(p))) return response;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
 
   if (!isLoggedIn && !isPublic) {
