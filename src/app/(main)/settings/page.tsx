@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, LogOut } from "lucide-react";
+import { TAXONOMY_KINDS } from "./taxonomy/kinds";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
@@ -23,9 +25,22 @@ export default function SettingsPage() {
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-500">분류 관리</h2>
-          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-3 text-sm text-gray-400">
-            조직 유형·전문 분야·역할·관계 유형을 고치는 화면은 나중에 만들어요.
-          </p>
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+            {(Object.keys(TAXONOMY_KINDS) as (keyof typeof TAXONOMY_KINDS)[]).map((k) => (
+              <li key={k}>
+                <Link
+                  href={`/settings/taxonomy/${k}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 active:bg-gray-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-medium">{TAXONOMY_KINDS[k].title}</span>
+                    <span className="block truncate text-xs text-gray-500">{TAXONOMY_KINDS[k].hint}</span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-gray-300" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <form action={logout}>
