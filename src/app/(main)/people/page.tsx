@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, Contact, SearchX } from "lucide-react";
+import { ChevronRight, Contact, Download, SearchX } from "lucide-react";
+import { buildSearchFilter } from "@/lib/people-search";
 import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
@@ -34,20 +35,6 @@ type PersonRow = {
   org_type_id: string | null;
   ai_suggestion: unknown;
 };
-
-// 이름·회사·휴대폰·전화에서 찾기.
-// 숫자만 친 경우(하이픈 없이)는 저장된 010-1234-5678 의 하이픈을 건너뛰며 찾는다.
-function buildSearchFilter(query: string) {
-  const safe = query.replace(/["\\]/g, "").slice(0, 50);
-  const conditions = ["name", "company", "mobile", "phone"].map((c) => `${c}.ilike."%${safe}%"`);
-
-  const digits = query.replace(/[\s\-.()]/g, "");
-  if (/^\d{3,}$/.test(digits)) {
-    const pattern = digits.split("").join("-?"); // 5432 → 5-?4-?3-?2
-    conditions.push(`mobile.match."${pattern}"`, `phone.match."${pattern}"`);
-  }
-  return conditions.join(",");
-}
 
 async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">["searchParams"] }) {
   const { q } = await searchParams;
@@ -146,6 +133,19 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
           );
         })}
       </ul>
+      <div className="px-5 py-6">
+        <a
+          href={query ? `/api/vcard?q=${encodeURIComponent(query)}` : "/api/vcard"}
+          download
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-gray-300 text-sm font-medium text-gray-700 active:bg-gray-50"
+        >
+          <Download size={16} />
+          {query ? `검색 결과 ${people.length}명 vCard로 내보내기` : `전체 ${people.length}명 vCard로 내보내기`}
+        </a>
+        <p className="mt-2 text-center text-xs text-gray-400">
+          연락처 파일(.vcf)로 받아요. 구글 주소록에서 가져오기 할 수 있어요. 메모·사진은 빠져요.
+        </p>
+      </div>
     </>
   );
 }

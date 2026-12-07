@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Link2, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, ContactRound, Link2, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import type { AiSuggestion } from "@/lib/classify";
@@ -193,7 +193,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
             <Pencil size={15} /> 수정
           </Link>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-4 gap-2">
           <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />
           <ContactButton
             href={person.mobile ? `sms:${person.mobile}` : null}
@@ -201,6 +201,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
             label="문자"
           />
           <ContactButton href={person.email ? `mailto:${person.email}` : null} icon={<Mail size={20} />} label="메일" />
+          <ContactButton href={`/api/vcard?id=${person.id}`} icon={<ContactRound size={20} />} label="연락처" download />
         </div>
       </section>
 
@@ -460,7 +461,17 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   );
 }
 
-function ContactButton({ href, icon, label }: { href: string | null; icon: React.ReactNode; label: string }) {
+function ContactButton({
+  href,
+  icon,
+  label,
+  download,
+}: {
+  href: string | null;
+  icon: React.ReactNode;
+  label: string;
+  download?: boolean;
+}) {
   const base = "flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-medium";
   if (!href) {
     return (
@@ -471,7 +482,7 @@ function ContactButton({ href, icon, label }: { href: string | null; icon: React
     );
   }
   return (
-    <a href={href} className={`${base} bg-blue-50 text-blue-700 active:bg-blue-100`}>
+    <a href={href} download={download || undefined} className={`${base} bg-blue-50 text-blue-700 active:bg-blue-100`}>
       {icon}
       {label}
     </a>
