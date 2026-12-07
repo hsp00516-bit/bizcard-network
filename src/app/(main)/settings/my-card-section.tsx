@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Camera, IdCard, Mail, Pencil, Phone, QrCode } from "lucide-react";
+import { Camera, IdCard, Mail, Pencil, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { CardHero } from "@/components/card-hero";
+import { MyCardShare } from "./my-card-share";
 
 const BUCKET = "card-images";
 const SIGNED_URL_SECONDS = 60 * 60;
@@ -14,7 +15,11 @@ type Me = {
   department: string | null;
   title: string | null;
   mobile: string | null;
+  phone: string | null;
+  fax: string | null;
   email: string | null;
+  address: string | null;
+  website: string | null;
 };
 type Card = { id: string; front_image_path: string | null; back_image_path: string | null };
 
@@ -28,7 +33,7 @@ export async function MyCardSection() {
 
   const { data: me } = await supabase
     .from("people")
-    .select("id, name, company, department, title, mobile, email")
+    .select("id, name, company, department, title, mobile, phone, fax, email, address, website")
     .eq("is_me", true)
     .maybeSingle<Me>();
   const { data: card } = me
@@ -49,7 +54,7 @@ export async function MyCardSection() {
         </div>
         <div>
           <p className="font-bold">내 명함을 등록해 보세요</p>
-          <p className="mt-1 text-sm text-gray-500">등록해 두면 다음 단계에서 QR로 바로 전달할 수 있어요</p>
+          <p className="mt-1 text-sm text-gray-500">등록해 두면 만난 사람에게 QR로 바로 전달할 수 있어요</p>
         </div>
         <Link
           href="/settings/my-card/new"
@@ -108,9 +113,9 @@ export async function MyCardSection() {
             <Camera size={15} /> 새 명함으로 바꾸기
           </Link>
         </div>
-        <p className="mt-3 flex items-center justify-center gap-1 text-xs text-gray-400">
-          <QrCode size={13} /> QR로 전달하기는 곧 추가돼요
-        </p>
+      </div>
+      <div className="card p-4">
+        <MyCardShare me={me} />
       </div>
     </section>
   );
