@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ContactRound, Link2, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Merge, ContactRound, Link2, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import type { AiSuggestion } from "@/lib/classify";
@@ -357,6 +357,13 @@ async function PersonDetail({
           </ul>
         )}
       </section>
+
+      <Link
+        href={`/settings/duplicates/merge?keep=${person.id}`}
+        className="flex items-center justify-center gap-1.5 text-sm text-gray-500 underline-offset-4 active:underline"
+      >
+        <Merge size={15} /> 다른 사람과 합치기 (중복 정리)
+      </Link>
 
       <p className="text-center text-xs text-gray-400">
         등록일 {new Date(person.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}

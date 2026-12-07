@@ -40,14 +40,23 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
         </section>
 
         <section>
-          <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">그룹</h2>
-          <Link href="/settings/groups" className="card flex items-center justify-between gap-3 px-4 py-3 active:bg-gray-50">
-            <span className="min-w-0">
-              <span className="block font-medium">그룹 관리</span>
-              <span className="block truncate text-xs text-gray-500">프로젝트·모임별 묶음 만들기·이름 바꾸기·색깔·삭제</span>
-            </span>
-            <ChevronRight size={18} className="shrink-0 text-gray-300" />
-          </Link>
+          <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">명함첩 정리</h2>
+          <div className="card divide-y divide-gray-100">
+            <Link href="/settings/groups" className="flex items-center justify-between gap-3 px-4 py-3 active:bg-gray-50">
+              <span className="min-w-0">
+                <span className="block font-medium">그룹 관리</span>
+                <span className="block truncate text-xs text-gray-500">프로젝트·모임별 묶음 만들기·이름 바꾸기·색깔·삭제</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-gray-300" />
+            </Link>
+            <Link href="/settings/duplicates" className="flex items-center justify-between gap-3 px-4 py-3 active:bg-gray-50">
+              <span className="min-w-0">
+                <span className="block font-medium">중복 정리</span>
+                <span className="block truncate text-xs text-gray-500">두 번 저장된 사람 찾아서 하나로 합치기</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-gray-300" />
+            </Link>
+          </div>
         </section>
 
         <section>
