@@ -32,6 +32,9 @@
   - 표 `public_cards`는 본인만 읽기/쓰기(RLS), 손님은 `get_public_card(slug)` 함수로 켜진 1장만 받음 (목록 못 봄)
   - 사진은 공개 보관함 `public-cards`에 무작위 이름으로 복사 (원본 `card-images`는 계속 비공개). 끄면 사진도 지움, 링크 바꾸기로 예전 링크 막기
   - service_role 키는 여전히 쓰지 않음. 검색엔진 노출 막음(noindex)
+- **예외 (2026-12-07 사용자 승인): 매일 아침 알림 예약 작업** `/api/cron/due-push`는 로그인 없이 열림(proxy OPEN_PATHS)
+  - 대신 `Authorization: Bearer CRON_SECRET`이 맞아야 함(Vercel Cron만 앎). DB에는 CRON_SECRET의 sha256만 저장(`push_settings`)
+  - `get_due_push`/`mark_push_result` 함수는 비밀값이 맞을 때만 오늘 연락할 사람 수·이름(최대 3명)·알림 주소만 돌려줌. 알림 내용은 휴대폰 공개키로 암호화
 
 ## 개발 단계
 DB는 처음부터 5단계까지 확장해도 갈아엎지 않도록 설계한다. 개발은 1단계부터 순서대로 진행한다.
@@ -142,5 +145,7 @@ DB는 처음부터 5단계까지 확장해도 갈아엎지 않도록 설계한�
 - [x] 2단계 내 명함 등록 + QR 전달 (2026-12-07 완료): 내 명함 탭에서 촬영 등록("나" 행에 명함 이력, mode=me), 정보 고치기, QR 보여주기(휴대폰 안에서 vCard QR, 공개 페이지 없음), 공유하기(.vcf/글), 보낼 항목 고르기(메모·사진 제외)
 - [x] 3단계 B안 (2026-12-07): 3-1 공개 명함 링크(위 보안 예외 참고, SQL 20261208000000 실행 완료) · 3-2 QR 스캔으로 명함 추가(vCard·MECARD, `src/lib/contact-qr.ts`, 안드로이드 BarcodeDetector + jsQR 예비). 명함 받기(②)는 안 하기로 함
 - [x] 4단계 (2026-12-07, SQL 20261209000000 실행 완료): 즐겨찾기(people.is_favorite) · 그룹(groups/person_groups, 설정 그룹 관리, ?group=) · 연락 알림(follow_up_on/note, 명함첩 맨 위·하단 배지·구글 캘린더 링크, `src/lib/follow-up.ts`) · 중복 합치기(설정 중복 정리·사람 상세 "다른 사람과 합치기", `src/lib/duplicates.ts`·`src/lib/merge.ts`, DB 변경 없음)
+
+- [x] 휴대폰 알림 (2026-12-07, SQL 20261210000000 실행 완료): 설정 "알림"에서 켜기·끄기·시험 알림(Web Push, `public/sw.js`, `src/lib/push.ts`, 휴대폰마다 `push_subscriptions`). 매일 00:00 UTC(=9시 KST, Hobby는 그 시간대 안 아무 때) Vercel Cron → `/api/cron/due-push` → 연락할 사람 있을 때만 "🔔 오늘 연락할 사람 N명 — 홍길동 외 N-1명"(A안: 이름 포함), 누르면 /people. Vercel 환경변수 NEXT_PUBLIC_VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY·CRON_SECRET 추가
 
 (단계를 마칠 때마다 이 체크리스트를 업데이트해줘.)

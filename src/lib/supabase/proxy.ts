@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // 로그인 없이 들어갈 수 있는 주소
 const PUBLIC_PATHS = ["/login"];
-// 로그인 여부와 상관없이 누구나 여는 주소: 공개 명함 링크 (보안 규칙 예외, 내 명함 1장만)
-const OPEN_PATHS = ["/c/"];
+// 로그인 여부와 상관없이 여는 주소: 공개 명함 링크 (보안 규칙 예외, 내 명함 1장만)
+// + 매일 아침 알림 예약 작업 (로그인 대신 CRON_SECRET으로 직접 확인)
+const OPEN_PATHS = ["/c/", "/api/cron/"];
 
 // 모든 요청 앞에서 실행되는 문지기:
 // 1) 로그인 상태를 갱신해서 계속 유지시키고
