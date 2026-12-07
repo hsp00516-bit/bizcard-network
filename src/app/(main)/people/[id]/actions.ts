@@ -134,3 +134,45 @@ export async function setFavorite(personId: string, favorite: boolean): Promise<
   revalidatePath("/people", "layout");
   return undefined;
 }
+
+// ── 이 사람이 속한 그룹 정하기 (고른 그룹으로 통째로 바꿈) ─────────
+export async function setPersonGroups(personId: string, groupIds: string[]): Promise<EditState> {
+  if (!UUID.test(personId) || !groupIds.every((g) => UUID.test(g))) return { error: "잘못된 요청이에요." };
+  const supabase = await requireUser();
+
+  const { data: current, error: readError } = await supabase
+    .from("person_groups")
+    .select("group_id")
+    .eq("person_id", personId);
+  if (readError) {
+    console.error("[그룹 읽기 실패]", readError);
+    return { error: "저장하지 못했어요." };
+  }
+  const now = new Set((current ?? []).map((r) => r.group_id as string));
+  const want = new Set(groupIds);
+  const toAdd = [...want].filter((g) => !now.has(g));
+  const toRemove = [...now].filter((g) => !want.has(g));
+
+  if (toAdd.length) {
+    const { error } = await supabase
+      .from("person_groups")
+      .insert(toAdd.map((group_id) => ({ person_id: personId, group_id })));
+    if (error) {
+      console.error("[그룹 넣기 실패]", error);
+      return { error: "저장하지 못했어요." };
+    }
+  }
+  if (toRemove.length) {
+    const { error } = await supabase
+      .from("person_groups")
+      .delete()
+      .eq("person_id", personId)
+      .in("group_id", toRemove);
+    if (error) {
+      console.error("[그룹 빼기 실패]", error);
+      return { error: "저장하지 못했어요." };
+    }
+  }
+  revalidatePath("/people", "layout");
+  return undefined;
+}

@@ -40,6 +40,17 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
         </section>
 
         <section>
+          <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">그룹</h2>
+          <Link href="/settings/groups" className="card flex items-center justify-between gap-3 px-4 py-3 active:bg-gray-50">
+            <span className="min-w-0">
+              <span className="block font-medium">그룹 관리</span>
+              <span className="block truncate text-xs text-gray-500">프로젝트·모임별 묶음 만들기·이름 바꾸기·색깔·삭제</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-gray-300" />
+          </Link>
+        </section>
+
+        <section>
           <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">분류 관리</h2>
           <ul className="divide-y divide-gray-100 card">
             {(Object.keys(TAXONOMY_KINDS) as (keyof typeof TAXONOMY_KINDS)[]).map((k) => (

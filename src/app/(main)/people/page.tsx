@@ -14,11 +14,14 @@ import { SortTabs, SortTabsFallback } from "./sort-tabs";
 import { parseSort, type SortKey } from "./sort";
 import { IndexBar } from "./index-bar";
 import { ThumbFixer } from "./thumb-fixer";
+import { GroupChips } from "./group-chips";
+import { loadGroups } from "@/lib/groups";
 import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "명함첩 · 명함 네트워크" };
 
 const BUCKET = "card-images";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIGNED_URL_SECONDS = 60 * 60; // 비공개 사진 임시 주소 유효시간: 1시간
 
 export default function PeoplePage({ searchParams }: PageProps<"/people">) {
@@ -32,6 +35,9 @@ export default function PeoplePage({ searchParams }: PageProps<"/people">) {
         </Suspense>
         <Suspense fallback={<SortTabsFallback />}>
           <SortTabs />
+        </Suspense>
+        <Suspense fallback={null}>
+          <GroupFilter />
         </Suspense>
       </div>
       <Suspense fallback={<ListSkeleton />}>
@@ -101,7 +107,8 @@ function buildSections(people: PersonRow[], sort: SortKey): Section[] {
 }
 
 async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">["searchParams"] }) {
-  const { q, sort: sortParam } = await searchParams;
+  const { q, sort: sortParam, group: groupParam } = await searchParams;
+  const groupId = typeof groupParam === "string" && UUID.test(groupParam) ? groupParam : null;
   const query = typeof q === "string" ? q.trim() : "";
   const sort = parseSort(sortParam);
 
@@ -116,6 +123,16 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
     .select("id, name, company, title, org_type_id, ai_suggestion, created_at, is_favorite")
     .eq("is_me", false);
   if (query) request = request.or(buildSearchFilter(query));
+  // 그룹을 골랐으면 그 그룹 사람만
+  let groupName: string | null = null;
+  if (groupId) {
+    const [{ data: links }, { data: g }] = await Promise.all([
+      supabase.from("person_groups").select("person_id").eq("group_id", groupId),
+      supabase.from("groups").select("name").eq("id", groupId).maybeSingle(),
+    ]);
+    groupName = (g?.name as string | undefined) ?? null;
+    request = request.in("id", (links ?? []).map((l) => l.person_id as string));
+  }
 
   const [{ data, error }, { data: cardData }, taxonomy] = await Promise.all([
     request,
@@ -132,6 +149,14 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
   }
 
   const people = (data ?? []) as PersonRow[];
+
+  if (people.length === 0 && groupId) {
+    return (
+      <Notice icon={<SearchX size={48} strokeWidth={1.5} />} title="이 그룹에 맞는 사람이 없어요">
+        사람 상세의 &lsquo;그룹 넣기&rsquo;로 그룹에 넣을 수 있어요.
+      </Notice>
+    );
+  }
 
   if (people.length === 0 && query) {
     return (
@@ -188,23 +213,23 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   const sections = buildSections(people, sort);
   // 즐겨찾기는 맨 위에 한 번 더 모아서 보여 준다 (아래 원래 자리에도 그대로 있음)
-  const favorites = people.filter((p) => p.is_favorite).sort((a, b) => ko(a.name, b.name));
+  const favorites = groupId ? [] : people.filter((p) => p.is_favorite).sort((a, b) => ko(a.name, b.name));
   if (favorites.length > 0) sections.unshift({ key: "__favorites", title: "★ 즐겨찾기", people: favorites });
   const indexKeys = sort === "name" ? sections.filter((s) => s.anchor).map((s) => s.key) : [];
 
   return (
     <>
       <ThumbFixer items={missing} />
-      {!query && (
+      {!query && !groupId && (
         <BulkSuggest personIds={people.filter((p) => !p.org_type_id && !p.ai_suggestion).map((p) => p.id)} />
       )}
       <p className="px-5 pt-1 text-sm text-gray-500">
-        {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
+        {[groupName, query ? `검색 결과 ${people.length}명` : `${groupName ? "" : "총 "}${people.length}명`].filter(Boolean).join(" · ")}
       </p>
 
       <div className={indexKeys.length > 1 ? "pr-6" : undefined}>
         {sections.map((s) => (
-          <section key={s.key} id={s.anchor} className="scroll-mt-[calc(9.5rem+env(safe-area-inset-top))]">
+          <section key={s.key} id={s.anchor} className="scroll-mt-[calc(11.5rem+env(safe-area-inset-top))]">
             <h2 className="flex items-baseline gap-1.5 px-5 pb-1.5 pt-4 text-[13px] font-semibold text-gray-600">
               <span className="truncate">{s.title}</span>
               <span className="shrink-0 font-normal text-gray-400">{s.people.length}</span>
@@ -285,4 +310,12 @@ function PersonItem({ person: p, image, taxonomy }: { person: PersonRow; image?:
       </Link>
     </li>
   );
+}
+
+// 그룹이 있을 때만 그룹 고르기 줄을 보여 준다
+async function GroupFilter() {
+  const supabase = await createClient();
+  const groups = await loadGroups(supabase);
+  if (groups.length === 0) return null;
+  return <GroupChips groups={groups} />;
 }

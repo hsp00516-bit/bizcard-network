@@ -12,6 +12,8 @@ import { CardPhotos } from "@/components/card-photos";
 import { CardHero } from "@/components/card-hero";
 import { DetailTabs, type TabKey } from "./detail-tabs";
 import { FavoriteButton } from "./favorite-button";
+import { PersonGroups } from "./person-groups";
+import { loadGroups } from "@/lib/groups";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteOldCard } from "./actions";
 import { PageSkeleton } from "@/components/skeleton";
@@ -102,7 +104,7 @@ async function PersonDetail({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: person }, { data: cardsData }, { data: meetingsData }, { data: expertiseData }, taxonomy, { data: relData, error: relError }] =
+  const [{ data: person }, { data: cardsData }, { data: meetingsData }, { data: expertiseData }, taxonomy, groups, { data: groupLinks }, { data: relData, error: relError }] =
     await Promise.all([
     supabase
       .from("people")
@@ -125,6 +127,8 @@ async function PersonDetail({
       .order("created_at", { ascending: false }),
     supabase.from("person_expertise").select("expertise_id").eq("person_id", id),
     loadTaxonomy(supabase),
+    loadGroups(supabase),
+    supabase.from("person_groups").select("group_id").eq("person_id", id),
     supabase
       .from("relationships")
       .select(
@@ -191,6 +195,12 @@ async function PersonDetail({
   // ── 정보 탭 ──
   const infoTab = (
     <>
+      <PersonGroups
+        personId={person.id}
+        groups={groups}
+        selected={(groupLinks ?? []).map((g) => g.group_id as string)}
+      />
+
       {/* 분류 */}
       <section>
         <div className="mb-2 flex items-start justify-between gap-2">
