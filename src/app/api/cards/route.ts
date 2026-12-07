@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { cleanCardInfo, CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { suggestClassification } from "@/lib/classify";
+import { syncPersonLater } from "@/lib/google/contacts";
 import { DATE_RE, findOrCreateEvent } from "@/lib/meetings";
 
 const BUCKET = "card-images";
@@ -234,6 +235,7 @@ async function saveAsNewPerson(supabase: SupabaseClient, userId: string, input: 
 
     await uploadPhotos(supabase, userId, card.id, input.photos, uploaded);
     suggestLater(supabase, person.id);
+    syncPersonLater(supabase, person.id);
     return NextResponse.json({ personId: person.id });
   } catch (e) {
     console.error("[저장 실패: 되돌리는 중]", e);
@@ -324,6 +326,7 @@ async function saveToExistingPerson(
   }
 
   suggestLater(supabase, personId);
+  syncPersonLater(supabase, personId);
   return NextResponse.json({ personId });
 }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CARD_FIELDS, cleanCardInfo } from "@/lib/card";
+import { syncPersonLater, unlabelLater } from "@/lib/google/contacts";
 
 const BUCKET = "card-images";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +57,7 @@ export async function updatePerson(
     return { error: "저장하지 못했어요. 다시 시도해 주세요." };
   }
 
+  syncPersonLater(supabase, personId);
   revalidatePath("/people", "layout");
   redirect(`/people/${personId}`);
 }
@@ -65,11 +67,11 @@ export async function deletePerson(personId: string): Promise<EditState> {
   if (!UUID.test(personId)) return { error: "잘못된 요청이에요." };
   const supabase = await requireUser();
 
-  // 지울 사진 목록을 먼저 챙겨 둔다
-  const { data: cards } = await supabase
-    .from("business_cards")
-    .select("front_image_path, back_image_path")
-    .eq("person_id", personId);
+  // 지울 사진 목록과 구글 연락처 짝을 먼저 챙겨 둔다
+  const [{ data: cards }, { data: before }] = await Promise.all([
+    supabase.from("business_cards").select("front_image_path, back_image_path").eq("person_id", personId),
+    supabase.from("people").select("google_resource_name").eq("id", personId).maybeSingle(),
+  ]);
 
   // 사람을 지우면 명함 기록·만남·관계도 DB가 함께 지운다 (on delete cascade)
   const { data, error } = await supabase
@@ -88,6 +90,7 @@ export async function deletePerson(personId: string): Promise<EditState> {
     (cards ?? []).flatMap((c) => [c.front_image_path, c.back_image_path]),
   );
 
+  unlabelLater(supabase, (before?.google_resource_name as string | null) ?? null);
   revalidatePath("/people", "layout");
   redirect("/people");
 }

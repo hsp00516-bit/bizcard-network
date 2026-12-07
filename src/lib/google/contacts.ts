@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptToken, googleConfig, refreshAccessToken } from "@/lib/google/oauth";
 import { splitName } from "@/lib/vcard";
@@ -268,4 +269,44 @@ export async function syncPeople(supabase: SupabaseClient, people: SyncPerson[])
     .update({ last_synced_at: new Date().toISOString() })
     .eq("user_id", session.userId);
   return result;
+}
+
+// ── 자동 동기화 (G-3): 저장·수정 응답을 먼저 보내고 뒤에서 구글에 반영. 실패해도 앱 저장에는 영향 없음 ──────────
+
+/** 한 사람을 구글 주소록에 반영 (구글이 연결 안 돼 있으면 아무것도 안 함) */
+export function syncPersonLater(supabase: SupabaseClient, personId: string) {
+  after(async () => {
+    try {
+      const { data: conn } = await supabase.from("google_connections").select("user_id").maybeSingle();
+      if (!conn) return;
+      const { data: p } = await supabase
+        .from("people")
+        .select(SYNC_COLUMNS)
+        .eq("id", personId)
+        .eq("is_me", false)
+        .maybeSingle();
+      if (!p) return;
+      const r = await syncPeople(supabase, [p as SyncPerson]);
+      if (r.failed) console.error("[구글 자동 동기화 실패]", personId, r);
+    } catch (e) {
+      console.error("[구글 자동 동기화 실패]", e);
+    }
+  });
+}
+
+/** 앱에서 지운 사람: 구글 연락처는 남기고 "명함 네트워크" 라벨만 뗀다 */
+export function unlabelLater(supabase: SupabaseClient, resourceName: string | null) {
+  if (!resourceName) return;
+  after(async () => {
+    try {
+      const session = await getGoogleSession(supabase);
+      if (!session?.group) return;
+      await g(session.token, `${session.group}/members:modify`, {
+        method: "POST",
+        body: { resourceNamesToRemove: [resourceName] },
+      });
+    } catch (e) {
+      console.error("[구글 라벨 떼기 실패]", e);
+    }
+  });
 }
