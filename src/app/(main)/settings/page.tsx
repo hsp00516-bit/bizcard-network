@@ -6,10 +6,12 @@ import { TAXONOMY_KINDS } from "./taxonomy/kinds";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
+import { GoogleSection } from "./google-section";
 
 export const metadata = { title: "설정 · 명함 네트워크" };
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const googleStatus = searchParams.then((s) => (typeof s.google === "string" ? s.google : undefined));
   return (
     <>
       <PageHeader title="설정" />
@@ -21,6 +23,13 @@ export default function SettingsPage() {
               <AccountEmail />
             </Suspense>
           </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-500">구글 주소록 동기화</h2>
+          <Suspense fallback={<p className="text-gray-400">불러오는 중…</p>}>
+            <GoogleSection status={googleStatus} />
+          </Suspense>
         </section>
 
         <section>
