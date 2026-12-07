@@ -7,7 +7,7 @@ import { CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
 import type { Images, Side } from "./card-capture";
 
-type SaveMode = "" | "new" | "merge" | "overwrite";
+type SaveMode = "" | "new" | "merge" | "overwrite" | "me";
 
 export type EventTag = { name: string; date: string; location: string };
 
@@ -164,6 +164,7 @@ export function ReviewForm({
   retakeLabel = "다시 찍기",
   saveLabel = "저장",
   event,
+  forMe = false,
 }: {
   images: Images;
   initialInfo: CardInfo;
@@ -175,6 +176,7 @@ export function ReviewForm({
   retakeLabel?: string;
   saveLabel?: string;
   event?: EventTag | null; // 여러 장 모드: 함께 남길 행사 만남 기록
+  forMe?: boolean; // 내 명함 등록: 받은 날짜·메모 없이 "나"에 저장
 }) {
   const [info, setInfo] = useState<CardInfo>(initialInfo);
   const [memo, setMemo] = useState("");
@@ -271,7 +273,7 @@ export function ReviewForm({
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    submit("");
+    submit(forMe ? "me" : "");
   }
 
   return (
@@ -372,6 +374,8 @@ export function ReviewForm({
           </label>
         ))}
 
+        {!forMe && (
+        <>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-gray-700">받은 날짜</span>
           <input
@@ -392,6 +396,8 @@ export function ReviewForm({
             className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
         </label>
+        </>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">

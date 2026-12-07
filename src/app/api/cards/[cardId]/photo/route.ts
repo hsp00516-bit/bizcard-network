@@ -64,5 +64,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ car
   if (removeError) console.error("[예전 사진 삭제 실패]", removeError);
 
   revalidatePath("/people", "layout");
+  revalidatePath("/settings");
   return NextResponse.json({ ok: true });
 }

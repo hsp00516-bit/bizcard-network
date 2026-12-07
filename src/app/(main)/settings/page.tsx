@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, IdCard, LogOut, QrCode } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import { TAXONOMY_KINDS } from "./taxonomy/kinds";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
 import { GoogleSection } from "./google-section";
 import { BlockSkeleton } from "@/components/skeleton";
+import { MyCardSection } from "./my-card-section";
 
 export const metadata = { title: "내 명함 · 명함 네트워크" };
 
@@ -17,18 +18,9 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
     <>
       <PageHeader title="내 명함" />
       <div className="flex flex-col gap-6 px-4 py-4">
-        {/* 내 명함 등록·QR은 다음 단계(2단계)에서 */}
-        <section className="card flex items-center gap-4 p-4">
-          <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-gray-300 text-gray-300">
-            <IdCard size={30} strokeWidth={1.5} />
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold">내 명함</p>
-            <p className="mt-0.5 flex items-center gap-1 text-sm text-gray-500">
-              <QrCode size={14} className="shrink-0" /> 내 명함 등록과 QR 전달은 곧 추가돼요
-            </p>
-          </div>
-        </section>
+        <Suspense fallback={<div className="card p-4"><BlockSkeleton lines={4} /></div>}>
+          <MyCardSection />
+        </Suspense>
 
         <h2 className="-mb-3 px-1 text-base font-bold">설정</h2>
         <section>

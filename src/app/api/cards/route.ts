@@ -15,7 +15,8 @@ const MAX_BYTES = 8 * 1024 * 1024;
 // "new"     : 새 사람으로 저장
 // "merge"   : 기존 사람에 명함 이력으로 합치기 (예전 명함은 이력으로 남김)
 // "overwrite": 기존 사람의 현재 명함을 새 명함으로 바꾸기 (예전 명함·사진 삭제)
-type Mode = "" | "new" | "merge" | "overwrite";
+// "me"      : 내 명함으로 저장 (예전 내 명함은 이력으로 남김, 중복 확인·AI 분류·구글 동기화 안 함)
+type Mode = "" | "new" | "merge" | "overwrite" | "me";
 
 type Photo = { side: "front" | "back"; file: File };
 type Input = {
@@ -41,7 +42,14 @@ export async function POST(request: Request) {
   const input = parsed;
 
   const mode = String(form.get("mode") ?? "") as Mode;
-  if (!["", "new", "merge", "overwrite"].includes(mode)) return fail("저장 방식이 올바르지 않아요.", 400);
+  if (!["", "new", "merge", "overwrite", "me"].includes(mode)) return fail("저장 방식이 올바르지 않아요.", 400);
+
+  // 내 명함: "나" 행에 명함 이력으로 쌓는다
+  if (mode === "me") {
+    const meId = await findOrCreateMe(supabase);
+    if (!meId) return fail("내 정보를 찾지 못했어요.", 500);
+    return saveToExistingPerson(supabase, user.id, meId, { ...input, memo: null }, "merge", true);
+  }
 
   // 1) 중복 확인
   if (mode === "") {
@@ -254,12 +262,13 @@ async function saveToExistingPerson(
   personId: string,
   input: Input,
   mode: "merge" | "overwrite",
+  isMe = false,
 ) {
   const { data: person } = await supabase
     .from("people")
     .select("id, mobile, memo")
     .eq("id", personId)
-    .eq("is_me", false)
+    .eq("is_me", isMe)
     .maybeSingle();
   if (!person) return fail("합칠 사람을 찾을 수 없어요.", 404);
 
@@ -326,9 +335,24 @@ async function saveToExistingPerson(
     else await removePhotos(supabase, [oldCard.front_image_path, oldCard.back_image_path]);
   }
 
-  suggestLater(supabase, personId);
-  syncPersonLater(supabase, personId);
+  if (!isMe) {
+    suggestLater(supabase, personId);
+    syncPersonLater(supabase, personId);
+  }
   return NextResponse.json({ personId });
+}
+
+// "나" 행 찾기 (처음 DB를 만들 때 넣어 두었지만, 없으면 새로 만든다)
+async function findOrCreateMe(supabase: SupabaseClient): Promise<string | null> {
+  const { data } = await supabase.from("people").select("id").eq("is_me", true).maybeSingle();
+  if (data) return data.id as string;
+  const { data: created, error } = await supabase
+    .from("people")
+    .insert({ is_me: true, name: "나" })
+    .select("id")
+    .single();
+  if (error) console.error("[나 만들기 실패]", error);
+  return (created?.id as string | undefined) ?? null;
 }
 
 // 저장 응답을 먼저 보내고, 그 뒤에 AI 분류 제안을 만들어 둔다 (실패해도 저장에는 영향 없음)

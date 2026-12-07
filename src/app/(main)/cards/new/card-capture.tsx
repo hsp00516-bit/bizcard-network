@@ -14,7 +14,8 @@ export type Side = "front" | "back";
 export type { Picked };
 export type Images = Record<Side, Picked | null>;
 
-export function CardCapture() {
+// forMe: 내 명함 등록 (여러 장 모드 없음, 저장하면 내 명함 화면으로)
+export function CardCapture({ forMe = false }: { forMe?: boolean }) {
   const router = useRouter();
   const [images, setImages] = useState<Images>({ front: null, back: null });
   const [reading, setReading] = useState(false);
@@ -89,8 +90,11 @@ export function CardCapture() {
         onRetake={resetAll}
         onSaved={() => {
           resetAll();
-          router.push("/people");
+          router.push(forMe ? "/settings" : "/people");
+          router.refresh();
         }}
+        forMe={forMe}
+        saveLabel={forMe ? "내 명함으로 저장" : undefined}
       />
     );
   }
@@ -99,7 +103,7 @@ export function CardCapture() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4">
       <section className="card flex flex-col gap-4 p-4">
       <div>
-        <h2 className="font-bold">명함 한 장 등록</h2>
+        <h2 className="font-bold">{forMe ? "내 명함 등록" : "명함 한 장 등록"}</h2>
         <p className="mt-0.5 text-sm text-gray-500">밝은 곳에서 명함이 화면에 꽉 차게 찍으면 더 잘 읽어요</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -152,6 +156,7 @@ export function CardCapture() {
       </button>
       </section>
 
+      {!forMe && (
       <section className="card p-4">
         <button
           type="button"
@@ -172,6 +177,7 @@ export function CardCapture() {
           <ChevronRight size={18} className="shrink-0 text-gray-300" />
         </button>
       </section>
+      )}
     </div>
   );
 }
