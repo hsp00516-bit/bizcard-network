@@ -59,7 +59,7 @@ ${question}
     required: ["summary", "picks"],
   };
 
-  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 45_000 });
+  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 30_000, thinking: "low" }); // 측정: 약 30원→8원, 13초→4초
 
   // 글 속 P번호는 저장할 때 이름으로 바꾼다 (번호는 사람이 늘면 바뀌므로). 이름은 우리 DB에서만 쓴다.
   const { data: names } = await supabase.from("people").select("id, name").eq("is_me", false);

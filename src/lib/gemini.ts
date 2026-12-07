@@ -10,6 +10,9 @@ export const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemi
 // 정상 응답은 2~5초. 혼잡한 모델이 수십 초 붙잡지 않도록 10초 넘으면 다음 모델로
 const REQUEST_TIMEOUT_MS = 10_000;
 
+// 명함 읽기의 생각 정도 (undefined = 모델 기본값)
+const OCR_THINKING: ThinkingLevel | undefined = "low"; // 2026-12 측정: 기본값과 결과 같고 19원→7원, 7.7초→2.9초
+
 export type ImageInput = { mimeType: string; base64: string; side: "앞면" | "뒷면" };
 
 const OCR_PROMPT = `너는 한국 명함을 읽는 OCR 도우미다.
@@ -63,12 +66,17 @@ class RetryableError extends Error {}
 
 export type GeminiUsage = { input: number; output: number; thinking: number };
 
+// 답하기 전에 "생각"을 얼마나 할지. 생각 토큰도 출력 요금($9/100만)이라 비용 대부분을 차지한다.
+// 정하지 않으면 모델 기본값(많이 생각함).
+export type ThinkingLevel = "minimal" | "low" | "medium" | "high";
+
 async function callGemini(
   model: string,
   parts: unknown[],
   apiKey: string,
   schema: object,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  thinking?: ThinkingLevel,
 ): Promise<{ text: string; usage: GeminiUsage }> {
   let res: Response;
   try {
@@ -82,6 +90,7 @@ async function callGemini(
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: schema,
+            ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}),
           },
         }),
         signal: AbortSignal.timeout(timeoutMs),
@@ -96,6 +105,11 @@ async function callGemini(
     const msg = `${model} 요청 실패 (${res.status}): ${body}`;
     // 429: 너무 많은 요청, 5xx: 혼잡·서버 오류 → 다른 모델로
     if (res.status === 429 || res.status >= 500) throw new RetryableError(msg);
+    // 이 모델이 고른 생각 정도를 지원하지 않으면 기본 설정으로 다시
+    if (res.status === 400 && thinking && /think/i.test(body)) {
+      console.warn(`[Gemini] ${model}는 thinkingLevel=${thinking} 미지원 → 기본값으로 재시도`);
+      return callGemini(model, parts, apiKey, schema, timeoutMs);
+    }
     throw new Error(msg);
   }
 
@@ -136,7 +150,7 @@ function parseCrop(corners: unknown, textTop: unknown): CardCrop | null {
 export async function generateJson(
   parts: unknown[],
   schema: object,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; thinking?: ThinkingLevel } = {},
 ): Promise<{ data: Record<string, unknown>; model: string; usage: GeminiUsage }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY가 .env.local에 없습니다.");
@@ -144,7 +158,10 @@ export async function generateJson(
   let lastError: unknown;
   for (const model of GEMINI_MODELS) {
     try {
-      const { text, usage } = await callGemini(model, parts, apiKey, schema, options.timeoutMs);
+      // 비용 측정 스크립트용: GEMINI_THINKING_TEST 가 있으면 그 값으로 (앱에서는 쓰지 않음)
+      const test = process.env.GEMINI_THINKING_TEST;
+      const thinking = test === "default" ? undefined : ((test as ThinkingLevel | undefined) ?? options.thinking);
+      const { text, usage } = await callGemini(model, parts, apiKey, schema, options.timeoutMs, thinking);
       return { data: JSON.parse(text) as Record<string, unknown>, model, usage };
     } catch (e) {
       lastError = e;
@@ -160,6 +177,7 @@ export async function extractCardInfo(images: ImageInput[]): Promise<{
   crop: { front: CardCrop | null; back: CardCrop | null };
   raw: unknown;
   model: string;
+  usage: GeminiUsage;
 }> {
   const parts: unknown[] = [{ text: OCR_PROMPT }];
   for (const img of images) {
@@ -167,7 +185,7 @@ export async function extractCardInfo(images: ImageInput[]): Promise<{
     parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
   }
 
-  const { data: raw, model: usedModel } = await generateJson(parts, RESPONSE_SCHEMA);
+  const { data: raw, model: usedModel, usage } = await generateJson(parts, RESPONSE_SCHEMA, { thinking: OCR_THINKING });
   const hasBack = images.some((i) => i.side === "뒷면");
   // 2026-12 측정: lite 모델은 모서리·글자 방향을 자주 틀림 → 기본 모델 답일 때만 자르기
   const trustCrop = usedModel === GEMINI_MODELS[0];
@@ -179,5 +197,6 @@ export async function extractCardInfo(images: ImageInput[]): Promise<{
     },
     raw,
     model: usedModel,
+    usage,
   };
 }

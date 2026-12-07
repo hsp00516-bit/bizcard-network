@@ -77,7 +77,7 @@ ${target}
     required: ["summary", "routes"],
   };
 
-  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 45_000 });
+  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 30_000, thinking: "low" }); // 측정: 약 30원→8원, 13초→4초
 
   // 글 속 P번호 → 이름 (우리 DB에서만)
   const { data: names } = await supabase.from("people").select("id, name").eq("is_me", false);

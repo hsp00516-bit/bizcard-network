@@ -77,7 +77,7 @@ ${takenCodes.length ? [...new Set(takenCodes)].join(", ") : "없음"}
     required: ["pairs"],
   };
 
-  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 45_000 });
+  const { data, model, usage } = await generateJson([{ text: prompt }], schema, { timeoutMs: 30_000, thinking: "low" }); // 측정: 약 30원→8원, 13초→4초
   console.info("[연결 추천]", model, usage);
 
   // 글 속 P번호 → 이름 (우리 DB에서만)

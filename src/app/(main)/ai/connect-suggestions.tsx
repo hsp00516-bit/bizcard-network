@@ -112,7 +112,7 @@ export function ConnectSuggestions({ items }: { items: ConnectItem[] }) {
       >
         {pending && busy === "find" ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
         {pending && busy === "find"
-          ? "AI가 찾는 중… (10~30초)"
+          ? "AI가 찾는 중… (5초 정도)"
           : items.length
             ? "더 찾기"
             : "서로 연결하면 좋을 두 사람 찾기"}

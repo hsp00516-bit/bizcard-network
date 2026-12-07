@@ -72,7 +72,7 @@ export function QuestionForm({ mode = "question" }: { mode?: keyof typeof MODES 
         className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-50"
       >
         {pending ? <Loader2 size={18} className="animate-spin" /> : <Icon size={18} />}
-        {pending ? "AI가 내 네트워크를 살펴보는 중… (10~30초)" : m.button}
+        {pending ? "AI가 내 네트워크를 살펴보는 중… (5초 정도)" : m.button}
       </button>
       {mode === "question" && (
         <p className="text-xs text-gray-400">

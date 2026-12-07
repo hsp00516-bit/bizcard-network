@@ -99,7 +99,7 @@ ${facts.join("\n")}
     required: ["org_type", "expertise", "role", "reason"],
   };
 
-  const { data, model } = await generateJson([{ text: prompt }], schema);
+  const { data, model } = await generateJson([{ text: prompt }], schema, { thinking: "low" }); // 측정: 7원→1.5원
 
   const suggestion: AiSuggestion = {
     org_type_id: orgByLabel.get(String(data.org_type)) ?? null,
