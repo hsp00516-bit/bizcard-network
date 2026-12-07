@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
 import { NetworkMap } from "./network-map";
-import type { MapLink, MapPerson } from "./types";
+import type { MapFilters, MapLink, MapPerson } from "./types";
 
 export const metadata = { title: "네트워크 지도 · 명함 네트워크" };
 
@@ -85,9 +85,14 @@ async function MapData() {
   const roleName = new Map(taxonomy.roles.map((r) => [r.id, r.name]));
   const expertiseOf = new Map<string, string[]>();
   for (const e of (expData ?? []) as { person_id: string; expertise_id: string }[]) {
-    const name = expertiseName.get(e.expertise_id);
-    if (!name) continue;
-    expertiseOf.set(e.person_id, [...(expertiseOf.get(e.person_id) ?? []), name]);
+    if (!expertiseName.has(e.expertise_id)) continue;
+    expertiseOf.set(e.person_id, [...(expertiseOf.get(e.person_id) ?? []), e.expertise_id]);
+  }
+  // 조직 유형(세부) id → 대분류 id
+  const groupOf = new Map<string, string>();
+  for (const g of taxonomy.orgGroups) {
+    groupOf.set(g.id, g.id);
+    for (const c of g.children) groupOf.set(c.id, g.id);
   }
 
   const people: MapPerson[] = others.map((p) => {
@@ -100,7 +105,10 @@ async function MapData() {
       color: org?.color ?? null,
       orgLabel: org ? (org.sub ? `${org.group} › ${org.sub}` : org.group) : null,
       role: p.role_id ? (roleName.get(p.role_id) ?? null) : null,
-      expertise: expertiseOf.get(p.id) ?? [],
+      expertise: (expertiseOf.get(p.id) ?? []).map((id) => expertiseName.get(id) ?? ""),
+      orgGroupId: p.org_type_id ? (groupOf.get(p.org_type_id) ?? null) : null,
+      roleId: p.role_id,
+      expertiseIds: expertiseOf.get(p.id) ?? [],
     };
   });
 
@@ -121,5 +129,18 @@ async function MapData() {
     byPair.set(key, link);
   }
 
-  return <NetworkMap people={people} relations={[...byPair.values()]} />;
+  // 필터 목록: 숨기지 않은 항목 + 숨겼어도 누군가 쓰고 있는 항목
+  const used = (ids: (string | null)[]) => new Set(ids.filter(Boolean));
+  const usedOrg = used(people.map((p) => p.orgGroupId));
+  const usedRole = used(people.map((p) => p.roleId));
+  const usedExp = used(people.flatMap((p) => p.expertiseIds));
+  const filters: MapFilters = {
+    orgGroups: taxonomy.orgGroups
+      .filter((g) => g.is_active || usedOrg.has(g.id))
+      .map((g) => ({ id: g.id, name: g.name, color: g.color ?? "#6B7280" })),
+    expertise: taxonomy.expertise.filter((e) => e.is_active || usedExp.has(e.id)).map(({ id, name }) => ({ id, name })),
+    roles: taxonomy.roles.filter((r) => r.is_active || usedRole.has(r.id)).map(({ id, name }) => ({ id, name })),
+  };
+
+  return <NetworkMap people={people} relations={[...byPair.values()]} filters={filters} />;
 }

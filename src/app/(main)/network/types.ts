@@ -9,7 +9,13 @@ export type MapPerson = {
   orgLabel: string | null; // "대분류 › 세부"
   role: string | null;
   expertise: string[];
+  orgGroupId: string | null; // 필터용
+  roleId: string | null;
+  expertiseIds: string[];
 };
+
+export type FilterOption = { id: string; name: string; color?: string };
+export type MapFilters = { orgGroups: FilterOption[]; expertise: FilterOption[]; roles: FilterOption[] };
 
 export type MapLink = {
   source: string; // 사람 id, 또는 "me"

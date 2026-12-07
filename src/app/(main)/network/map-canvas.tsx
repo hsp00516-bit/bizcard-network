@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
-import { ChevronRight, Maximize2, X } from "lucide-react";
-import type { MapLink, MapPerson } from "./types";
+import { ChevronRight, Maximize2, Palette, SlidersHorizontal, X } from "lucide-react";
+import type { FilterOption, MapFilters, MapLink, MapPerson } from "./types";
 
 type GNode = { id: string; name: string; color: string; isMe: boolean; person: MapPerson | null };
 type GLink = MapLink;
@@ -22,12 +22,44 @@ const idOf = (v: unknown) =>
 type LinkForce = { distance(fn: (l: L) => number): LinkForce; strength(fn: (l: L) => number): LinkForce };
 type ChargeForce = { strength(v: number): ChargeForce };
 
-export function MapCanvas({ people, relations }: { people: MapPerson[]; relations: MapLink[] }) {
+const NONE = "__none"; // "분류 없음" 고르기용
+type Picked = { org: string[]; exp: string[]; role: string[] };
+const EMPTY: Picked = { org: [], exp: [], role: [] };
+
+// 같은 묶음 안에서는 "하나라도 맞으면", 묶음끼리는 "모두 맞아야" 남는다
+function matches(p: MapPerson, f: Picked) {
+  if (f.org.length && !f.org.includes(p.orgGroupId ?? NONE)) return false;
+  if (f.role.length && !f.role.includes(p.roleId ?? NONE)) return false;
+  if (f.exp.length && !f.exp.some((id) => (id === NONE ? p.expertiseIds.length === 0 : p.expertiseIds.includes(id))))
+    return false;
+  return true;
+}
+
+export function MapCanvas({
+  people,
+  relations,
+  filters,
+}: {
+  people: MapPerson[];
+  relations: MapLink[];
+  filters: MapFilters;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const fgRef = useRef<ForceGraphMethods<N, L> | undefined>(undefined);
   const fitted = useRef(false);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked>(EMPTY);
+  const [panel, setPanel] = useState<"filter" | "legend" | null>(null);
+
+  const filterCount = picked.org.length + picked.exp.length + picked.role.length;
+  // 필터에 맞는 사람들 (필터 안 썼으면 null = 모두)
+  const visible = useMemo(() => {
+    if (filterCount === 0) return null;
+    return new Set(people.filter((p) => matches(p, picked)).map((p) => p.id));
+  }, [people, picked, filterCount]);
+  const toggle = (key: keyof Picked, id: string) =>
+    setPicked((f) => ({ ...f, [key]: f[key].includes(id) ? f[key].filter((x) => x !== id) : [...f[key], id] }));
 
   // 화면 크기에 맞춰 지도 크기 정하기 (휴대폰 돌릴 때도)
   useEffect(() => {
@@ -96,7 +128,8 @@ export function MapCanvas({ people, relations }: { people: MapPerson[]; relation
       });
   }, [selected, graph]);
 
-  const dim = (id: string) => neighbors !== null && !neighbors.has(id);
+  const filteredOut = (id: string) => id !== "me" && visible !== null && !visible.has(id);
+  const dim = (id: string) => filteredOut(id) || (neighbors !== null && !neighbors.has(id));
 
   return (
     <div
@@ -117,7 +150,10 @@ export function MapCanvas({ people, relations }: { people: MapPerson[]; relation
             fgRef.current?.zoomToFit(400, 40);
           }}
           linkColor={(l) => {
-            const faded = selected !== null && idOf(l.source) !== selected && idOf(l.target) !== selected;
+            const a = idOf(l.source);
+            const b = idOf(l.target);
+            const faded =
+              filteredOut(a) || filteredOut(b) || (selected !== null && a !== selected && b !== selected);
             if (l.kind === "me") return faded ? "rgba(156,163,175,0.08)" : "rgba(156,163,175,0.3)";
             if (l.kind === "ai") return faded ? "rgba(139,92,246,0.15)" : "#8B5CF6";
             return faded ? "rgba(55,65,81,0.12)" : "#374151";
@@ -166,18 +202,126 @@ export function MapCanvas({ people, relations }: { people: MapPerson[]; relation
             ctx.fill();
           }}
           onNodeClick={(node) => setSelected(node.isMe ? null : String(node.id))}
-          onBackgroundClick={() => setSelected(null)}
+          onBackgroundClick={() => {
+            setSelected(null);
+            setPanel(null);
+          }}
         />
       )}
 
-      <button
-        type="button"
-        onClick={() => fgRef.current?.zoomToFit(400, 40)}
-        aria-label="전체 보기"
-        className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm active:bg-gray-100"
-      >
-        <Maximize2 size={18} />
-      </button>
+      {/* 위쪽 버튼들 */}
+      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setPanel(panel === "legend" ? null : "legend")}
+          aria-pressed={panel === "legend"}
+          className="flex h-10 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-sm text-gray-700 shadow-sm active:bg-gray-100"
+        >
+          <Palette size={16} /> 색깔
+        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPanel(panel === "filter" ? null : "filter")}
+            aria-pressed={panel === "filter"}
+            className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm shadow-sm ${
+              filterCount ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 active:bg-gray-100"
+            }`}
+          >
+            <SlidersHorizontal size={16} /> 필터{filterCount > 0 && ` ${filterCount}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => fgRef.current?.zoomToFit(400, 40)}
+            aria-label="전체 보기"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm active:bg-gray-100"
+          >
+            <Maximize2 size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* 색깔 설명 */}
+      {panel === "legend" && (
+        <div className="absolute left-3 top-16 max-h-[60%] overflow-y-auto rounded-2xl border border-gray-200 bg-white/95 p-3 text-sm shadow-lg">
+          <ul className="flex flex-col gap-1.5">
+            <li className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: ME_COLOR }} /> 나
+            </li>
+            {filters.orgGroups.map((g) => (
+              <li key={g.id} className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: g.color }} /> {g.name}
+              </li>
+            ))}
+            <li className="flex items-center gap-2 text-gray-500">
+              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: NO_COLOR }} /> 분류 안 됨
+            </li>
+          </ul>
+          <ul className="mt-3 flex flex-col gap-1.5 border-t border-gray-100 pt-3 text-xs text-gray-600">
+            <li className="flex items-center gap-2">
+              <span className="w-6 border-t-2 border-gray-700" /> 관계 (직접 기록)
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="w-6 border-t-2 border-dashed border-violet-500" /> AI 추천 연결
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="w-6 border-t border-gray-300" /> 내가 만난 사람
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {/* 필터 */}
+      {panel === "filter" && (
+        <div className="absolute inset-x-3 top-16 flex max-h-[70%] flex-col rounded-2xl border border-gray-200 bg-white shadow-lg">
+          <div className="flex flex-col gap-4 overflow-y-auto p-4">
+            <ChipGroup
+              title="조직 유형"
+              options={[...filters.orgGroups, { id: NONE, name: "분류 안 됨" }]}
+              picked={picked.org}
+              onToggle={(id) => toggle("org", id)}
+            />
+            <ChipGroup
+              title="전문 분야"
+              options={[...filters.expertise, { id: NONE, name: "없음" }]}
+              picked={picked.exp}
+              onToggle={(id) => toggle("exp", id)}
+            />
+            <ChipGroup
+              title="역할"
+              options={[...filters.roles, { id: NONE, name: "없음" }]}
+              picked={picked.role}
+              onToggle={(id) => toggle("role", id)}
+            />
+          </div>
+          <div className="flex items-center gap-2 border-t border-gray-100 px-4 py-3">
+            <p className="flex-1 text-sm text-gray-600">
+              {visible ? `${visible.size}명 해당` : `전체 ${people.length}명`}
+            </p>
+            <button
+              type="button"
+              disabled={filterCount === 0}
+              onClick={() => setPicked(EMPTY)}
+              className="h-9 rounded-lg px-3 text-sm text-gray-600 active:bg-gray-100 disabled:opacity-40"
+            >
+              초기화
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanel(null)}
+              className="h-9 rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white active:bg-gray-700"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!sel && visible && panel === null && (
+        <p className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 rounded-full bg-blue-600 px-3 py-1 text-xs font-medium text-white shadow">
+          필터: {visible.size}명 해당
+        </p>
+      )}
 
       {!sel && (
         <p className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-white/80 px-2.5 py-1 text-xs text-gray-500">
@@ -235,5 +379,42 @@ export function MapCanvas({ people, relations }: { people: MapPerson[]; relation
         </div>
       )}
     </div>
+  );
+}
+
+function ChipGroup({
+  title,
+  options,
+  picked,
+  onToggle,
+}: {
+  title: string;
+  options: FilterOption[];
+  picked: string[];
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => {
+          const on = picked.includes(o.id);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => onToggle(o.id)}
+              aria-pressed={on}
+              className={`flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm ${
+                on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 text-gray-700 active:bg-gray-50"
+              }`}
+            >
+              {o.color && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: o.color }} />}
+              {o.name}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
