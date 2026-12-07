@@ -46,7 +46,7 @@ async function TaxonomyContent({ params }: { params: PageProps<"/settings/taxono
 
   return (
     <>
-      <PageHeader title={info.title} back={{ href: "/settings", label: "설정" }} />
+      <PageHeader title={info.title} back={{ href: "/settings", label: "내 명함" }} />
       <div className="flex flex-col gap-4 px-5 py-5">
         <div className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
           <p>{info.hint}</p>

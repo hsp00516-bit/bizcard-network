@@ -10,12 +10,12 @@ import { SearchBox, SearchBoxFallback } from "./search-box";
 import { BulkSuggest } from "./bulk-suggest";
 import { ListSkeleton } from "@/components/skeleton";
 
-export const metadata = { title: "사람 · 명함 네트워크" };
+export const metadata = { title: "명함첩 · 명함 네트워크" };
 
 export default function PeoplePage({ searchParams }: PageProps<"/people">) {
   return (
     <>
-      <PageHeader title="사람" />
+      <PageHeader title="명함첩" />
       <div className="px-5 pt-3">
         <Suspense fallback={<SearchBoxFallback />}>
           <SearchBox />
