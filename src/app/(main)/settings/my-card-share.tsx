@@ -55,39 +55,29 @@ export function MyCardShare({ me }: { me: VcardPerson }) {
 
   const card = pickShareFields(me, on);
 
+  // 공유하기: 내 정보를 글로 만들어 휴대폰 공유 창(카카오톡·문자 등)으로 보낸다
+  // (연락처 파일(.vcf) 공유는 안드로이드 크롬이 막아서 글로 보냄)
   async function share() {
     setMessage(null);
-    const vcf = toVcard(card) + "\r\n";
-    const file = new File([vcf], `${me.name}.vcf`, { type: "text/vcard" });
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `${me.name} 명함` });
-      } else if (navigator.share) {
-        await navigator.share({ title: `${me.name} 명함`, text: toText(card) });
-      } else {
-        // 공유 기능이 없는 기기(PC 등): 연락처 파일로 내려받기
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(file);
-        a.download = file.name;
-        a.click();
-        URL.revokeObjectURL(a.href);
+    const text = toText(card);
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return; // 공유 창을 그냥 닫음
       }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") setMessage("공유하지 못했어요. 다시 시도해 주세요.");
     }
+    await copy(text);
   }
 
-  async function shareText() {
+  async function copy(text = toText(card)) {
     setMessage(null);
-    const text = toText(card);
     try {
-      if (navigator.share) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setMessage("내 정보를 복사했어요. 붙여 넣어 보내세요.");
-      }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") setMessage("보내지 못했어요.");
+      await navigator.clipboard.writeText(text);
+      setMessage("내 정보를 복사했어요. 카카오톡이나 문자 입력칸에 붙여 넣어 보내세요.");
+    } catch {
+      setMessage("복사하지 못했어요. 다시 시도해 주세요.");
     }
   }
 
@@ -109,8 +99,9 @@ export function MyCardShare({ me }: { me: VcardPerson }) {
           <Share2 size={18} /> 공유하기
         </button>
       </div>
-      <button type="button" onClick={shareText} className="py-1 text-sm text-gray-500 underline-offset-4 active:underline">
-        연락처 파일 대신 글로 보내기
+      <p className="text-center text-xs text-gray-500">공유하기를 누르고 카카오톡이나 메시지를 고르세요</p>
+      <button type="button" onClick={() => copy()} className="py-1 text-sm text-gray-500 underline-offset-4 active:underline">
+        공유 창이 안 뜨면: 내 정보 복사하기
       </button>
       {message && (
         <p role="status" className="text-center text-sm text-gray-600">
