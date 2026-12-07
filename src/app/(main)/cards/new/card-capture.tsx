@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronRight, ImageIcon, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
+import { Camera, ChevronRight, ImageIcon, ScanQrCode, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
 import { resizeImage, revokePicked, type Picked } from "@/lib/image";
 import { requestOcr } from "@/lib/ocr-client";
 import { withCrop } from "@/lib/perspective";
 import { ReviewForm } from "./review-form";
 import { BatchCapture } from "./batch-capture";
+import { QrScanner } from "./qr-scanner";
 
 export type Side = "front" | "back";
 export type { Picked };
@@ -25,6 +26,8 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
   const [review, setReview] = useState<{ info: CardInfo; raw: unknown; images: Images } | null>(null);
   // 여러 장 한꺼번에 모드
   const [batch, setBatch] = useState(false);
+  // 상대방 연락처 QR 찍기
+  const [scanning, setScanning] = useState(false);
 
   async function pick(side: Side, file: File | undefined) {
     if (!file) return;
@@ -75,6 +78,18 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
     setImages({ front: null, back: null });
     setReview(null);
     setError(null);
+  }
+
+  if (scanning) {
+    return (
+      <QrScanner
+        onClose={() => setScanning(false)}
+        onResult={(info, text) => {
+          setScanning(false);
+          setReview({ info, raw: { source: "qr", text }, images: { front: null, back: null } });
+        }}
+      />
+    );
   }
 
   if (batch) {
@@ -155,6 +170,26 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
         <PencilLine size={16} /> 글자 읽기 없이 직접 입력
       </button>
       </section>
+
+      {!forMe && (
+      <section className="card p-4">
+        <button
+          type="button"
+          onClick={() => setScanning(true)}
+          disabled={reading}
+          className="flex w-full items-center gap-3 text-left active:opacity-70"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <ScanQrCode size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">QR 스캔으로 추가</span>
+            <span className="block text-sm text-gray-500">상대방 휴대폰의 연락처 QR을 찍어 바로 등록해요</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-gray-300" />
+        </button>
+      </section>
+      )}
 
       {!forMe && (
       <section className="card p-4">
