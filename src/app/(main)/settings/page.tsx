@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
 import { GoogleSection } from "./google-section";
+import { BackupSection } from "./backup-section";
 import { BlockSkeleton } from "@/components/skeleton";
 import { MyCardSection } from "./my-card-section";
 
@@ -57,6 +58,11 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
               <ChevronRight size={18} className="shrink-0 text-gray-300" />
             </Link>
           </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 px-1 text-sm font-semibold text-gray-500">데이터 백업</h2>
+          <BackupSection />
         </section>
 
         <section>
