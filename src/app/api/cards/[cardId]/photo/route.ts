@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { withThumbs } from "@/lib/thumb";
 
 const BUCKET = "card-images";
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -59,9 +60,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ car
     return NextResponse.json({ error: "사진을 저장하지 못했어요." }, { status: 500 });
   }
 
-  const { error: removeError } = await supabase.storage.from(BUCKET).remove([oldPath]);
+  const { error: removeError } = await supabase.storage.from(BUCKET).remove(withThumbs([oldPath]));
   if (removeError) console.error("[예전 사진 삭제 실패]", removeError);
 
-  revalidatePath(`/people/${card.person_id}`);
+  revalidatePath("/people", "layout");
   return NextResponse.json({ ok: true });
 }

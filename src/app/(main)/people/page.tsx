@@ -4,21 +4,33 @@ import { redirect } from "next/navigation";
 import { ChevronRight, Contact, Download, SearchX } from "lucide-react";
 import { buildSearchFilter } from "@/lib/people-search";
 import { createClient } from "@/lib/supabase/server";
-import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
+import { describeOrgType, loadTaxonomy, type Taxonomy } from "@/lib/taxonomy";
+import { INDEX_ORDER, indexKeyOf } from "@/lib/hangul";
+import { thumbPathOf } from "@/lib/thumb";
 import { Notice, PageHeader } from "@/components/page-header";
 import { SearchBox, SearchBoxFallback } from "./search-box";
 import { BulkSuggest } from "./bulk-suggest";
+import { parseSort, SortTabs, SortTabsFallback, type SortKey } from "./sort-tabs";
+import { IndexBar } from "./index-bar";
+import { ThumbFixer } from "./thumb-fixer";
 import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "명함첩 · 명함 네트워크" };
+
+const BUCKET = "card-images";
+const SIGNED_URL_SECONDS = 60 * 60; // 비공개 사진 임시 주소 유효시간: 1시간
 
 export default function PeoplePage({ searchParams }: PageProps<"/people">) {
   return (
     <>
       <PageHeader title="명함첩" />
-      <div className="px-5 pt-3">
+      {/* 검색창·정렬은 스크롤해도 제목 아래에 붙어 있음 */}
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex flex-col gap-2.5 bg-canvas/95 px-4 pb-2.5 pt-3 backdrop-blur">
         <Suspense fallback={<SearchBoxFallback />}>
           <SearchBox />
+        </Suspense>
+        <Suspense fallback={<SortTabsFallback />}>
+          <SortTabs />
         </Suspense>
       </div>
       <Suspense fallback={<ListSkeleton />}>
@@ -35,11 +47,61 @@ type PersonRow = {
   title: string | null;
   org_type_id: string | null;
   ai_suggestion: unknown;
+  created_at: string;
 };
 
+type Section = { key: string; anchor?: string; title: string; people: PersonRow[] };
+
+const ko = (a: string, b: string) => a.localeCompare(b, "ko");
+
+// 정렬 방식에 따라 사람들을 묶음(제목 + 사람들)으로 나눈다
+function buildSections(people: PersonRow[], sort: SortKey): Section[] {
+  const sections: Section[] = [];
+  const push = (key: string, title: string, p: PersonRow, anchor?: string) => {
+    const last = sections[sections.length - 1];
+    if (last?.key === key) last.people.push(p);
+    else sections.push({ key, title, anchor, people: [p] });
+  };
+
+  if (sort === "name") {
+    const order = new Map(INDEX_ORDER.map((k, i) => [k, i]));
+    const sorted = [...people].sort(
+      (a, b) => order.get(indexKeyOf(a.name))! - order.get(indexKeyOf(b.name))! || ko(a.name, b.name),
+    );
+    for (const p of sorted) {
+      const k = indexKeyOf(p.name);
+      push(k, k, p, `idx-${k}`);
+    }
+  } else if (sort === "company") {
+    const sorted = [...people].sort((a, b) => {
+      const ca = a.company?.trim() ?? "";
+      const cb = b.company?.trim() ?? "";
+      if (!ca !== !cb) return ca ? -1 : 1; // 회사 없는 사람은 맨 뒤
+      return ko(ca, cb) || ko(a.name, b.name);
+    });
+    for (const p of sorted) {
+      const c = p.company?.trim() ?? "";
+      push(c, c || "회사 정보 없음", p);
+    }
+  } else {
+    const sorted = [...people].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    for (const p of sorted) {
+      const d = new Date(p.created_at);
+      // 한국 시간 기준 등록 월
+      const [y, m] = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric" })
+        .formatToParts(d)
+        .filter((x) => x.type === "year" || x.type === "month")
+        .map((x) => x.value);
+      push(`${y}-${m}`, `${y}년 ${m}월 등록`, p);
+    }
+  }
+  return sections;
+}
+
 async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">["searchParams"] }) {
-  const { q } = await searchParams;
+  const { q, sort: sortParam } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
+  const sort = parseSort(sortParam);
 
   const supabase = await createClient();
   const {
@@ -49,12 +111,15 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   let request = supabase
     .from("people")
-    .select("id, name, company, title, org_type_id, ai_suggestion")
-    .eq("is_me", false)
-    .order("name");
+    .select("id, name, company, title, org_type_id, ai_suggestion, created_at")
+    .eq("is_me", false);
   if (query) request = request.or(buildSearchFilter(query));
 
-  const [{ data, error }, taxonomy] = await Promise.all([request, loadTaxonomy(supabase)]);
+  const [{ data, error }, { data: cardData }, taxonomy] = await Promise.all([
+    request,
+    supabase.from("business_cards").select("id, person_id, front_image_path").eq("is_current", true),
+    loadTaxonomy(supabase),
+  ]);
 
   if (error) {
     return (
@@ -77,7 +142,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
   if (people.length === 0) {
     return (
       <Notice icon={<Contact size={56} strokeWidth={1.5} />} title="아직 등록된 명함이 없어요">
-        <p>아래 ＋추가에서 명함을 찍어 보세요.</p>
+        <p>아래 가운데 촬영 버튼으로 명함을 찍어 보세요.</p>
         <Link
           href="/cards/new"
           className="mt-5 inline-flex h-12 items-center rounded-xl bg-brand-600 px-6 text-base font-semibold text-white active:bg-brand-700"
@@ -88,57 +153,72 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
     );
   }
 
+  // 명함 썸네일: 작은 사진이 있으면 그것을, 아직 없으면 원본을 보여 주고 브라우저가 썸네일을 만들어 둔다
+  const shown = new Set(people.map((p) => p.id));
+  const cards = ((cardData ?? []) as { id: string; person_id: string; front_image_path: string | null }[]).filter(
+    (c) => c.front_image_path && shown.has(c.person_id),
+  );
+  const imageByPerson = new Map<string, string>();
+  const missing: { cardId: string; url: string }[] = [];
+  if (cards.length > 0) {
+    const { data: thumbs } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrls(cards.map((c) => thumbPathOf(c.front_image_path!)), SIGNED_URL_SECONDS);
+    const thumbUrl = new Map((thumbs ?? []).filter((t) => !t.error && t.signedUrl).map((t) => [t.path, t.signedUrl]));
+    const needFull = cards.filter((c) => !thumbUrl.has(thumbPathOf(c.front_image_path!)));
+    for (const c of cards) {
+      const url = thumbUrl.get(thumbPathOf(c.front_image_path!));
+      if (url) imageByPerson.set(c.person_id, url);
+    }
+    if (needFull.length > 0) {
+      const { data: fulls } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrls(needFull.map((c) => c.front_image_path!), SIGNED_URL_SECONDS);
+      const fullUrl = new Map((fulls ?? []).filter((f) => !f.error && f.signedUrl).map((f) => [f.path, f.signedUrl]));
+      for (const c of needFull) {
+        const url = fullUrl.get(c.front_image_path!);
+        if (!url) continue;
+        imageByPerson.set(c.person_id, url);
+        missing.push({ cardId: c.id, url });
+      }
+    }
+  }
+
+  const sections = buildSections(people, sort);
+  const indexKeys = sort === "name" ? sections.map((s) => s.key) : [];
+
   return (
     <>
+      <ThumbFixer items={missing} />
       {!query && (
         <BulkSuggest personIds={people.filter((p) => !p.org_type_id && !p.ai_suggestion).map((p) => p.id)} />
       )}
-      <p className="px-5 pt-3 text-sm text-gray-500">
+      <p className="px-5 pt-1 text-sm text-gray-500">
         {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
       </p>
-      <ul className="card mx-4 mt-2 divide-y divide-gray-100 overflow-hidden">
-        {people.map((p) => {
-          // 조직 유형이 정해진 사람은 그 색깔 동그라미 (네트워크 지도와 같은 색)
-          const org = describeOrgType(taxonomy, p.org_type_id);
-          return (
-            <li key={p.id}>
-              <Link
-                href={`/people/${p.id}`}
-                className="flex items-center gap-3 px-4 py-3 active:bg-gray-50"
-              >
-                <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-semibold ${
-                    org ? "text-white" : "bg-gray-100 text-gray-500"
-                  }`}
-                  style={org ? { backgroundColor: org.color } : undefined}
-                  title={org ? org.group : "분류 안 됨"}
-                >
-                  {p.name.slice(0, 1)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5">
-                    <span className="truncate font-medium">{p.name}</span>
-                    {Boolean(p.ai_suggestion) && (
-                      <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-700">
-                        AI 제안
-                      </span>
-                    )}
-                  </p>
-                  <p className="truncate text-sm text-gray-500">
-                    {[p.company, p.title].filter(Boolean).join(" · ") || "소속 정보 없음"}
-                  </p>
-                </div>
-                <ChevronRight size={18} className="text-gray-300" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+
+      <div className={indexKeys.length > 1 ? "pr-6" : undefined}>
+        {sections.map((s) => (
+          <section key={s.key} id={s.anchor} className="scroll-mt-[calc(9.5rem+env(safe-area-inset-top))]">
+            <h2 className="flex items-baseline gap-1.5 px-5 pb-1.5 pt-4 text-[13px] font-semibold text-gray-600">
+              <span className="truncate">{s.title}</span>
+              <span className="shrink-0 font-normal text-gray-400">{s.people.length}</span>
+            </h2>
+            <ul className="card mx-4 divide-y divide-gray-100 overflow-hidden">
+              {s.people.map((p) => (
+                <PersonItem key={p.id} person={p} image={imageByPerson.get(p.id)} taxonomy={taxonomy} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <IndexBar keys={indexKeys} />
+
       <div className="px-5 py-6">
         <a
           href={query ? `/api/vcard?q=${encodeURIComponent(query)}` : "/api/vcard"}
           download
-          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-gray-300 text-sm font-medium text-gray-700 active:bg-gray-50"
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white text-sm font-medium text-gray-700 active:bg-gray-50"
         >
           <Download size={16} />
           {query ? `검색 결과 ${people.length}명 vCard로 내보내기` : `전체 ${people.length}명 vCard로 내보내기`}
@@ -148,5 +228,56 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
         </p>
       </div>
     </>
+  );
+}
+
+function PersonItem({ person: p, image, taxonomy }: { person: PersonRow; image?: string; taxonomy: Taxonomy }) {
+  // 조직 유형 색깔 (네트워크 지도와 같은 색)
+  const org = describeOrgType(taxonomy, p.org_type_id);
+  return (
+    <li>
+      <Link href={`/people/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-gray-50">
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 비공개 저장소 임시 주소라 그대로 씀
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-11 w-[4.4rem] shrink-0 rounded-md border border-gray-200 bg-gray-100 object-cover"
+          />
+        ) : (
+          <div
+            className={`flex h-11 w-[4.4rem] shrink-0 items-center justify-center rounded-md text-base font-semibold ${
+              org ? "text-white" : "bg-gray-100 text-gray-500"
+            }`}
+            style={org ? { backgroundColor: org.color } : undefined}
+          >
+            {p.name.slice(0, 1)}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5">
+            {org && (
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: org.color }}
+                title={org.group}
+                aria-label={org.group}
+              />
+            )}
+            <span className="truncate font-semibold">{p.name}</span>
+            {p.title && <span className="truncate text-sm text-gray-500">{p.title}</span>}
+            {Boolean(p.ai_suggestion) && (
+              <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-700">
+                AI 제안
+              </span>
+            )}
+          </p>
+          <p className="truncate text-sm text-gray-500">{p.company || "소속 정보 없음"}</p>
+        </div>
+        <ChevronRight size={18} className="shrink-0 text-gray-300" />
+      </Link>
+    </li>
   );
 }

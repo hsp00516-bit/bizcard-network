@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { withThumbs } from "@/lib/thumb";
 import { CARD_FIELDS, cleanCardInfo } from "@/lib/card";
 import { syncPersonLater, unlabelLater } from "@/lib/google/contacts";
 
@@ -24,7 +25,7 @@ async function removePhotos(
   supabase: Awaited<ReturnType<typeof createClient>>,
   paths: (string | null)[],
 ) {
-  const list = paths.filter((p): p is string => Boolean(p));
+  const list = withThumbs(paths);
   if (list.length === 0) return;
   const { error } = await supabase.storage.from(BUCKET).remove(list);
   if (error) console.error("[사진 삭제 실패]", error);

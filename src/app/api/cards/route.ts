@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { withThumbs } from "@/lib/thumb";
 import { cleanCardInfo, CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { suggestClassification } from "@/lib/classify";
 import { syncPersonLater } from "@/lib/google/contacts";
@@ -198,7 +199,7 @@ async function uploadPhotos(
 }
 
 async function removePhotos(supabase: SupabaseClient, paths: (string | null)[]) {
-  const list = paths.filter((p): p is string => Boolean(p));
+  const list = withThumbs(paths);
   if (list.length === 0) return;
   const { error } = await supabase.storage.from(BUCKET).remove(list);
   if (error) console.error("[사진 삭제 실패]", error);
