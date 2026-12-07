@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import type { AiSuggestion } from "@/lib/classify";
 import { RequestSuggestionButton, SuggestionPanel } from "./ai-suggestion";
+import { SameEventSuggestions, type SameEventGroup } from "./same-event-suggestions";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -62,7 +63,8 @@ type Meeting = {
   met_on: string;
   location: string | null;
   notes: string | null;
-  events: { name: string } | null;
+  event_id: string | null;
+  events: { name: string; held_on: string | null } | null;
 };
 
 type Card = {
@@ -105,7 +107,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       .order("created_at", { ascending: false }),
     supabase
       .from("meetings")
-      .select("id, met_on, location, notes, events(name)")
+      .select("id, met_on, location, notes, event_id, events(name, held_on)")
       .eq("person_id", id)
       .order("met_on", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -133,6 +135,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   const classified = Boolean(orgType || expertiseNames.length || roleName);
   const suggestion = person.ai_suggestion;
   if (relError) console.error("[관계 불러오기 실패]", relError);
+  const sameEventGroups = await findSameEventGroups(supabase, person.id, meetings);
   const relations = ((relData ?? []) as unknown as Relation[]).map((r) => {
     const isA = r.person_a_id === person.id;
     return { ...r, isA, other: isA ? r.b : r.a };
@@ -372,6 +375,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
             <Plus size={16} /> 관계 추가
           </Link>
         </div>
+        {sameEventGroups.length > 0 && <SameEventSuggestions personId={person.id} groups={sameEventGroups} />}
         {relations.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
             거래처, 협력 파트너, 소개해 준 사람 등 다른 사람과의 관계를 이어 두세요
@@ -472,4 +476,45 @@ function ContactButton({ href, icon, label }: { href: string | null; icon: React
       {label}
     </a>
   );
+}
+
+// 같은 행사에서 만난 사람 중 아직 아무 관계도(무시 포함) 없는 사람들 → "함께 만남" 제안
+async function findSameEventGroups(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  personId: string,
+  meetings: Meeting[],
+): Promise<SameEventGroup[]> {
+  const eventIds = [...new Set(meetings.map((m) => m.event_id).filter((e): e is string => Boolean(e)))];
+  if (eventIds.length === 0) return [];
+
+  const [{ data: co }, { data: rels }] = await Promise.all([
+    supabase
+      .from("meetings")
+      .select("event_id, people(id, name, company, is_me)")
+      .in("event_id", eventIds)
+      .neq("person_id", personId),
+    supabase
+      .from("relationships")
+      .select("person_a_id, person_b_id")
+      .or(`person_a_id.eq.${personId},person_b_id.eq.${personId}`),
+  ]);
+  const linked = new Set((rels ?? []).map((r) => (r.person_a_id === personId ? r.person_b_id : r.person_a_id)));
+
+  type Co = { event_id: string; people: { id: string; name: string; company: string | null; is_me: boolean } | null };
+  const shown = new Set<string>();
+  const groups: SameEventGroup[] = [];
+  for (const eventId of eventIds) {
+    const m = meetings.find((x) => x.event_id === eventId)!;
+    const people: SameEventGroup["people"] = [];
+    for (const c of (co ?? []) as unknown as Co[]) {
+      const p = c.people;
+      if (c.event_id !== eventId || !p || p.is_me || linked.has(p.id) || shown.has(p.id)) continue;
+      shown.add(p.id); // 여러 행사에서 만난 사람은 한 번만 제안
+      people.push({ id: p.id, name: p.name, company: p.company });
+    }
+    if (people.length) {
+      groups.push({ eventId, label: `${m.events?.name ?? "행사"} (${m.events?.held_on ?? m.met_on})`, people });
+    }
+  }
+  return groups;
 }

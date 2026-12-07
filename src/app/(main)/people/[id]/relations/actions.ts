@@ -104,3 +104,59 @@ export async function deleteRelation(personId: string, relId: string): Promise<R
   revalidatePath("/people", "layout");
   redirect(`/people/${personId}`);
 }
+
+// ── "함께 만남" 제안: 연결 / 무시 ─────────────────────────────
+async function togetherTypeId(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await supabase
+    .from("relationship_types")
+    .select("id")
+    .eq("name", "함께 만남")
+    .maybeSingle<{ id: string }>();
+  return data?.id ?? null;
+}
+
+const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
+
+// 같은 행사에서 만난 사람(들)과 "함께 만남"으로 연결 (status: confirmed 또는 dismissed)
+async function saveTogether(
+  personId: string,
+  otherIds: string[],
+  eventLabel: string,
+  status: "confirmed" | "dismissed",
+): Promise<{ error?: string }> {
+  const ids = [...new Set(otherIds)].filter((o) => UUID.test(o) && o !== personId);
+  if (!UUID.test(personId) || ids.length === 0) return { error: "잘못된 요청이에요." };
+  const supabase = await requireUser();
+  const typeId = await togetherTypeId(supabase);
+  if (!typeId) return { error: "설정 › 관계 유형에 '함께 만남'이 없어요. 이름을 '함께 만남'으로 되돌려 주세요." };
+
+  const rows = ids.map((o) => {
+    const [a, b] = pair(personId, o);
+    return {
+      person_a_id: a,
+      person_b_id: b,
+      relationship_type_id: typeId,
+      source: "same_event",
+      status,
+      notes: eventLabel.slice(0, 200) || null,
+    };
+  });
+  // 이미 같은 줄이 있으면 상태만 바꿈
+  const { error } = await supabase
+    .from("relationships")
+    .upsert(rows, { onConflict: "person_a_id,person_b_id,relationship_type_id" });
+  if (error) {
+    console.error("[함께 만남 저장 실패]", error);
+    return { error: "저장하지 못했어요. 다시 시도해 주세요." };
+  }
+  revalidatePath("/people", "layout");
+  return {};
+}
+
+export async function connectTogether(personId: string, otherIds: string[], eventLabel: string) {
+  return saveTogether(personId, otherIds, eventLabel, "confirmed");
+}
+
+export async function dismissTogether(personId: string, otherId: string, eventLabel: string) {
+  return saveTogether(personId, [otherId], eventLabel, "dismissed");
+}
