@@ -1,8 +1,8 @@
 import "server-only";
 
-import type { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Supabase = SupabaseClient;
 
 export type TaxItem = { id: string; name: string; is_active: boolean };
 export type OrgGroup = TaxItem & { color: string | null; children: TaxItem[] };

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CalendarDays, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
+import type { AiSuggestion } from "@/lib/classify";
+import { RequestSuggestionButton, SuggestionPanel } from "./ai-suggestion";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -40,6 +42,7 @@ type Person = {
   memo: string | null;
   org_type_id: string | null;
   role_id: string | null;
+  ai_suggestion: AiSuggestion | null;
   created_at: string;
 };
 
@@ -78,7 +81,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
     await Promise.all([
     supabase
       .from("people")
-      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, created_at")
+      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, ai_suggestion, created_at")
       .eq("id", id)
       .eq("is_me", false)
       .maybeSingle<Person>(),
@@ -109,6 +112,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   const expertiseNames = taxonomy.expertise.filter((e) => chosenExpertise.has(e.id)).map((e) => e.name);
   const roleName = taxonomy.roles.find((r) => r.id === person.role_id)?.name ?? null;
   const classified = Boolean(orgType || expertiseNames.length || roleName);
+  const suggestion = person.ai_suggestion;
 
   // 비공개 사진 → 1시간짜리 임시 주소
   const paths = cards.flatMap((c) => [c.front_image_path, c.back_image_path]).filter((p): p is string => Boolean(p));
@@ -175,15 +179,31 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
 
       {/* 분류 */}
       <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-500">분류</h3>
-          <Link
-            href={`/people/${person.id}/classify`}
-            className="flex h-9 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
-          >
-            <Tags size={15} /> {classified ? "분류 수정" : "분류하기"}
-          </Link>
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <h3 className="pt-2 text-sm font-semibold text-gray-500">분류</h3>
+          <div className="flex items-start gap-2">
+            {!suggestion && <RequestSuggestionButton personId={person.id} />}
+            <Link
+              href={`/people/${person.id}/classify`}
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+            >
+              <Tags size={15} /> {classified ? "분류 수정" : "분류하기"}
+            </Link>
+          </div>
         </div>
+        {suggestion && (
+          <div className="mb-3">
+            <SuggestionPanel
+              personId={person.id}
+              org={describeOrgType(taxonomy, suggestion.org_type_id)}
+              expertise={taxonomy.expertise
+                .filter((e) => suggestion.expertise_ids?.includes(e.id))
+                .map((e) => e.name)}
+              role={taxonomy.roles.find((r) => r.id === suggestion.role_id)?.name ?? null}
+              reason={suggestion.reason}
+            />
+          </div>
+        )}
         {classified ? (
           <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
             <div className="flex gap-3 px-4 py-2.5">

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
 import { SearchBox, SearchBoxFallback } from "./search-box";
+import { BulkSuggest } from "./bulk-suggest";
 
 export const metadata = { title: "사람 · 명함 네트워크" };
 
@@ -31,6 +32,7 @@ type PersonRow = {
   company: string | null;
   title: string | null;
   org_type_id: string | null;
+  ai_suggestion: unknown;
 };
 
 // 이름·회사·휴대폰·전화에서 찾기.
@@ -59,7 +61,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   let request = supabase
     .from("people")
-    .select("id, name, company, title, org_type_id")
+    .select("id, name, company, title, org_type_id, ai_suggestion")
     .eq("is_me", false)
     .order("name");
   if (query) request = request.or(buildSearchFilter(query));
@@ -100,6 +102,9 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   return (
     <>
+      {!query && (
+        <BulkSuggest personIds={people.filter((p) => !p.org_type_id && !p.ai_suggestion).map((p) => p.id)} />
+      )}
       <p className="px-5 pt-3 text-sm text-gray-500">
         {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
       </p>
@@ -123,7 +128,14 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
                   {p.name.slice(0, 1)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{p.name}</p>
+                  <p className="flex items-center gap-1.5">
+                    <span className="truncate font-medium">{p.name}</span>
+                    {Boolean(p.ai_suggestion) && (
+                      <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-700">
+                        AI 제안
+                      </span>
+                    )}
+                  </p>
                   <p className="truncate text-sm text-gray-500">
                     {[p.company, p.title].filter(Boolean).join(" · ") || "소속 정보 없음"}
                   </p>

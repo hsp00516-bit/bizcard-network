@@ -61,7 +61,7 @@ const RESPONSE_SCHEMA = {
 // 혼잡·일시 오류라서 다른 모델로 다시 시도해 볼 만한 경우
 class RetryableError extends Error {}
 
-async function callGemini(model: string, parts: unknown[], apiKey: string): Promise<string> {
+async function callGemini(model: string, parts: unknown[], apiKey: string, schema: object): Promise<string> {
   let res: Response;
   try {
     res = await fetch(
@@ -73,7 +73,7 @@ async function callGemini(model: string, parts: unknown[], apiKey: string): Prom
           contents: [{ role: "user", parts }],
           generationConfig: {
             responseMimeType: "application/json",
-            responseSchema: RESPONSE_SCHEMA,
+            responseSchema: schema,
           },
         }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -113,38 +113,44 @@ function parseCrop(corners: unknown, textTop: unknown): CardCrop | null {
   return { corners: points, textTop: top };
 }
 
-export async function extractCardInfo(images: ImageInput[]): Promise<{
-  info: CardInfo;
-  crop: { front: CardCrop | null; back: CardCrop | null };
-  raw: unknown;
-  model: string;
-}> {
+/**
+ * Gemini에게 정해진 모양(schema)의 JSON 답을 받는다.
+ * 혼잡하면 GEMINI_MODELS 순서대로 다음 모델로 다시 시도한다.
+ */
+export async function generateJson(
+  parts: unknown[],
+  schema: object,
+): Promise<{ data: Record<string, unknown>; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY가 .env.local에 없습니다.");
 
-  const parts: unknown[] = [{ text: OCR_PROMPT }];
-  for (const img of images) {
-    parts.push({ text: `[${img.side}]` });
-    parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
-  }
-
-  let text = "";
-  let usedModel = "";
   let lastError: unknown;
   for (const model of GEMINI_MODELS) {
     try {
-      text = await callGemini(model, parts, apiKey);
-      usedModel = model;
-      break;
+      const text = await callGemini(model, parts, apiKey, schema);
+      return { data: JSON.parse(text) as Record<string, unknown>, model };
     } catch (e) {
       lastError = e;
       if (!(e instanceof RetryableError)) throw e;
       console.warn("[Gemini] 다음 모델로 재시도:", e.message);
     }
   }
-  if (!text) throw lastError;
+  throw lastError;
+}
 
-  const raw = JSON.parse(text) as Record<string, unknown>;
+export async function extractCardInfo(images: ImageInput[]): Promise<{
+  info: CardInfo;
+  crop: { front: CardCrop | null; back: CardCrop | null };
+  raw: unknown;
+  model: string;
+}> {
+  const parts: unknown[] = [{ text: OCR_PROMPT }];
+  for (const img of images) {
+    parts.push({ text: `[${img.side}]` });
+    parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
+  }
+
+  const { data: raw, model: usedModel } = await generateJson(parts, RESPONSE_SCHEMA);
   const hasBack = images.some((i) => i.side === "뒷면");
   // 2026-12 측정: lite 모델은 모서리·글자 방향을 자주 틀림 → 기본 모델 답일 때만 자르기
   const trustCrop = usedModel === GEMINI_MODELS[0];

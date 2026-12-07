@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { cleanCardInfo, CARD_FIELDS, type CardInfo } from "@/lib/card";
+import { suggestClassification } from "@/lib/classify";
 
 const BUCKET = "card-images";
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -194,6 +195,7 @@ async function saveAsNewPerson(supabase: SupabaseClient, userId: string, input: 
     if (cardError || !card) throw cardError ?? new Error("명함 기록 실패");
 
     await uploadPhotos(supabase, userId, card.id, input.photos, uploaded);
+    suggestLater(supabase, person.id);
     return NextResponse.json({ personId: person.id });
   } catch (e) {
     console.error("[저장 실패: 되돌리는 중]", e);
@@ -283,5 +285,17 @@ async function saveToExistingPerson(
     else await removePhotos(supabase, [oldCard.front_image_path, oldCard.back_image_path]);
   }
 
+  suggestLater(supabase, personId);
   return NextResponse.json({ personId });
+}
+
+// 저장 응답을 먼저 보내고, 그 뒤에 AI 분류 제안을 만들어 둔다 (실패해도 저장에는 영향 없음)
+function suggestLater(supabase: SupabaseClient, personId: string) {
+  after(async () => {
+    try {
+      await suggestClassification(supabase, personId);
+    } catch (e) {
+      console.error("[AI 분류 제안 실패]", e);
+    }
+  });
 }
