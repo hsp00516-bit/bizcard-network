@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { QuestionForm } from "./question-form";
+import { ConnectSuggestions, type ConnectItem } from "./connect-suggestions";
 
 export const metadata = { title: "AI 추천 · 명함 네트워크" };
 
@@ -18,12 +19,46 @@ export default function AiPage() {
           <p className="text-sm text-gray-500">하고 싶은 일을 적으면 내가 만난 사람 중에서 순서대로 추천해 줘요.</p>
           <QuestionForm />
         </section>
+        <Suspense fallback={<p className="text-sm text-gray-400">불러오는 중…</p>}>
+          <Connections />
+        </Suspense>
         <Suspense fallback={<p className="text-sm text-gray-400">지난 질문 불러오는 중…</p>}>
           <History />
         </Suspense>
       </div>
     </>
   );
+}
+
+async function Connections() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data, error } = await supabase
+    .from("relationships")
+    .select(
+      "id, ai_reason, relationship_types(name), a:people!person_a_id(id, name, company), b:people!person_b_id(id, name, company)",
+    )
+    .eq("source", "ai")
+    .eq("status", "suggested")
+    .order("created_at", { ascending: false });
+  if (error) console.error("[연결 추천 목록]", error);
+
+  type Row = {
+    id: string;
+    ai_reason: string | null;
+    relationship_types: { name: string } | null;
+    a: ConnectItem["a"] | null;
+    b: ConnectItem["b"] | null;
+  };
+  const items: ConnectItem[] = ((data ?? []) as unknown as Row[])
+    .filter((r) => r.a && r.b)
+    .map((r) => ({ id: r.id, type: r.relationship_types?.name ?? null, reason: r.ai_reason, a: r.a!, b: r.b! }));
+
+  return <ConnectSuggestions items={items} />;
 }
 
 async function History() {
