@@ -61,7 +61,15 @@ const RESPONSE_SCHEMA = {
 // 혼잡·일시 오류라서 다른 모델로 다시 시도해 볼 만한 경우
 class RetryableError extends Error {}
 
-async function callGemini(model: string, parts: unknown[], apiKey: string, schema: object): Promise<string> {
+export type GeminiUsage = { input: number; output: number; thinking: number };
+
+async function callGemini(
+  model: string,
+  parts: unknown[],
+  apiKey: string,
+  schema: object,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<{ text: string; usage: GeminiUsage }> {
   let res: Response;
   try {
     res = await fetch(
@@ -76,7 +84,7 @@ async function callGemini(model: string, parts: unknown[], apiKey: string, schem
             responseSchema: schema,
           },
         }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
   } catch (e) {
@@ -96,7 +104,15 @@ async function callGemini(model: string, parts: unknown[], apiKey: string, schem
     .map((p: { text?: string }) => p.text ?? "")
     .join("");
   if (!text) throw new RetryableError(`${model}가 빈 응답을 보냈습니다.`);
-  return text;
+  const u = data?.usageMetadata ?? {};
+  return {
+    text,
+    usage: {
+      input: Number(u.promptTokenCount ?? 0),
+      output: Number(u.candidatesTokenCount ?? 0),
+      thinking: Number(u.thoughtsTokenCount ?? 0),
+    },
+  };
 }
 
 // Gemini가 준 모서리·방향 값 검사 (이상하면 null → 자르지 않고 원본 사용)
@@ -120,15 +136,16 @@ function parseCrop(corners: unknown, textTop: unknown): CardCrop | null {
 export async function generateJson(
   parts: unknown[],
   schema: object,
-): Promise<{ data: Record<string, unknown>; model: string }> {
+  options: { timeoutMs?: number } = {},
+): Promise<{ data: Record<string, unknown>; model: string; usage: GeminiUsage }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY가 .env.local에 없습니다.");
 
   let lastError: unknown;
   for (const model of GEMINI_MODELS) {
     try {
-      const text = await callGemini(model, parts, apiKey, schema);
-      return { data: JSON.parse(text) as Record<string, unknown>, model };
+      const { text, usage } = await callGemini(model, parts, apiKey, schema, options.timeoutMs);
+      return { data: JSON.parse(text) as Record<string, unknown>, model, usage };
     } catch (e) {
       lastError = e;
       if (!(e instanceof RetryableError)) throw e;

@@ -1,5 +1,10 @@
-import { Sparkles } from "lucide-react";
-import { Notice, PageHeader } from "@/components/page-header";
+import { Suspense } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { QuestionForm } from "./question-form";
 
 export const metadata = { title: "AI 추천 · 명함 네트워크" };
 
@@ -7,9 +12,55 @@ export default function AiPage() {
   return (
     <>
       <PageHeader title="AI 추천" />
-      <Notice icon={<Sparkles size={56} strokeWidth={1.5} />} title="5단계에서 만들어요">
-        질문하면 만나야 할 사람과 소개 경로를 추천해 줄 거예요.
-      </Notice>
+      <div className="flex flex-col gap-8 px-5 py-5">
+        <section className="flex flex-col gap-2">
+          <h2 className="font-semibold">누구를 만나면 좋을까요?</h2>
+          <p className="text-sm text-gray-500">하고 싶은 일을 적으면 내가 만난 사람 중에서 순서대로 추천해 줘요.</p>
+          <QuestionForm />
+        </section>
+        <Suspense fallback={<p className="text-sm text-gray-400">지난 질문 불러오는 중…</p>}>
+          <History />
+        </Suspense>
+      </div>
     </>
+  );
+}
+
+async function History() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data } = await supabase
+    .from("ai_queries")
+    .select("id, question, created_at, answer")
+    .eq("kind", "question")
+    .order("created_at", { ascending: false })
+    .limit(30);
+  const rows = (data ?? []) as { id: string; question: string; created_at: string; answer: { picks?: unknown[] } }[];
+  if (rows.length === 0) return null;
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">지난 질문</h2>
+      <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/ai/q/${r.id}`} className="flex items-center gap-2 px-4 py-3 active:bg-gray-50">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{r.question}</p>
+                <p className="text-xs text-gray-400">
+                  {new Date(r.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} · 추천{" "}
+                  {r.answer?.picks?.length ?? 0}명
+                </p>
+              </div>
+              <ChevronRight size={18} className="shrink-0 text-gray-300" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
