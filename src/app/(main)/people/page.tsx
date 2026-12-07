@@ -8,6 +8,7 @@ import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
 import { SearchBox, SearchBoxFallback } from "./search-box";
 import { BulkSuggest } from "./bulk-suggest";
+import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "사람 · 명함 네트워크" };
 
@@ -20,7 +21,7 @@ export default function PeoplePage({ searchParams }: PageProps<"/people">) {
           <SearchBox />
         </Suspense>
       </div>
-      <Suspense fallback={<p className="px-5 py-8 text-gray-500">불러오는 중…</p>}>
+      <Suspense fallback={<ListSkeleton />}>
         <PeopleList searchParams={searchParams} />
       </Suspense>
     </>
@@ -79,7 +80,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
         <p>아래 ＋추가에서 명함을 찍어 보세요.</p>
         <Link
           href="/cards/new"
-          className="mt-5 inline-flex h-12 items-center rounded-xl bg-blue-600 px-6 text-base font-semibold text-white active:bg-blue-700"
+          className="mt-5 inline-flex h-12 items-center rounded-xl bg-brand-600 px-6 text-base font-semibold text-white active:bg-brand-700"
         >
           명함 추가하기
         </Link>
@@ -95,7 +96,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
       <p className="px-5 pt-3 text-sm text-gray-500">
         {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
       </p>
-      <ul className="divide-y divide-gray-100">
+      <ul className="card mx-4 mt-2 divide-y divide-gray-100 overflow-hidden">
         {people.map((p) => {
           // 조직 유형이 정해진 사람은 그 색깔 동그라미 (네트워크 지도와 같은 색)
           const org = describeOrgType(taxonomy, p.org_type_id);
@@ -103,7 +104,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
             <li key={p.id}>
               <Link
                 href={`/people/${p.id}`}
-                className="flex items-center gap-3 px-5 py-3 active:bg-gray-50"
+                className="flex items-center gap-3 px-4 py-3 active:bg-gray-50"
               >
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-semibold ${

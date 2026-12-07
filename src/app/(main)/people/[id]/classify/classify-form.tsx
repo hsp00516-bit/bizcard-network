@@ -129,7 +129,7 @@ export function ClassifyForm({
                 onClick={() => setExpertise((prev) => (on ? prev.filter((x) => x !== f.id) : [...prev, f.id]))}
                 aria-pressed={on}
                 className={`flex h-9 items-center gap-1 rounded-full border px-3 text-sm ${
-                  on ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 text-gray-700 active:bg-gray-50"
+                  on ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 text-gray-700 active:bg-gray-50"
                 }`}
               >
                 {on && <Check size={14} />}
@@ -184,7 +184,7 @@ export function ClassifyForm({
         <button
           type="submit"
           disabled={pending}
-          className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-60"
+          className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-60"
         >
           {pending ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
           {pending ? "저장 중…" : "저장"}

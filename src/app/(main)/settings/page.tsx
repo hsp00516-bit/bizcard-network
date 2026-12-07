@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { logout } from "@/app/login/actions";
 import { GoogleSection } from "./google-section";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "설정 · 명함 네트워크" };
 
@@ -18,8 +19,8 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
       <div className="flex flex-col gap-6 px-5 py-5">
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-500">내 계정</h2>
-          <div className="rounded-2xl border border-gray-200 px-4 py-3">
-            <Suspense fallback={<p className="text-gray-400">불러오는 중…</p>}>
+          <div className="card px-4 py-3">
+            <Suspense fallback={<BlockSkeleton />}>
               <AccountEmail />
             </Suspense>
           </div>
@@ -27,14 +28,14 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-500">구글 주소록 동기화</h2>
-          <Suspense fallback={<p className="text-gray-400">불러오는 중…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <GoogleSection status={googleStatus} />
           </Suspense>
         </section>
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-500">분류 관리</h2>
-          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          <ul className="divide-y divide-gray-100 card">
             {(Object.keys(TAXONOMY_KINDS) as (keyof typeof TAXONOMY_KINDS)[]).map((k) => (
               <li key={k}>
                 <Link

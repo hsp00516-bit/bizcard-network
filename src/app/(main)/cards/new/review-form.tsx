@@ -55,7 +55,7 @@ function DuplicateDialog({
             <li key={d.id}>
               <label
                 className={`flex cursor-pointer gap-3 rounded-xl border px-4 py-3 ${
-                  targetId === d.id ? "border-blue-500 bg-blue-50" : "border-gray-200"
+                  targetId === d.id ? "border-brand-500 bg-brand-50" : "border-gray-200"
                 }`}
               >
                 {duplicates.length > 1 && (
@@ -74,7 +74,7 @@ function DuplicateDialog({
                       {[d.company, d.title].filter(Boolean).map((s) => ` · ${s}`)}
                     </span>
                   </p>
-                  <p className="text-sm text-blue-700">
+                  <p className="text-sm text-brand-700">
                     {d.matched.includes("mobile") && `같은 휴대폰 ${d.mobile}`}
                     {d.matched.length === 2 && " · "}
                     {d.matched.includes("email") && `같은 이메일 ${d.email}`}
@@ -138,11 +138,11 @@ function ChoiceButton({
       onClick={onClick}
       disabled={disabled}
       className={`rounded-xl px-4 py-3 text-left disabled:opacity-60 ${
-        primary ? "bg-blue-600 text-white active:bg-blue-700" : "border border-gray-300 active:bg-gray-50"
+        primary ? "bg-brand-600 text-white active:bg-brand-700" : "border border-gray-300 active:bg-gray-50"
       }`}
     >
       <p className="font-semibold">{title}</p>
-      <p className={`text-xs ${primary ? "text-blue-100" : "text-gray-500"}`}>{desc}</p>
+      <p className={`text-xs ${primary ? "text-brand-100" : "text-gray-500"}`}>{desc}</p>
     </button>
   );
 }
@@ -279,12 +279,12 @@ export function ReviewForm({
       {(progress || notice || event) && (
         <div className="flex flex-col gap-2 md:col-span-2">
           {progress && (
-            <p className="text-sm font-semibold text-blue-700">
+            <p className="text-sm font-semibold text-brand-700">
               명함 확인 {progress}
             </p>
           )}
           {event && (
-            <p className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+            <p className="flex items-center gap-1.5 rounded-lg bg-brand-50 px-4 py-2.5 text-sm text-brand-800">
               <CalendarDays size={16} className="shrink-0" />
               <span>
                 저장하면 만남 기록도 함께 남아요: <b>{event.name}</b> ({event.date})
@@ -343,7 +343,7 @@ export function ReviewForm({
               <button
                 type="button"
                 onClick={() => setUseOriginal((v) => !v)}
-                className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-blue-700 active:bg-blue-50"
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-brand-700 active:bg-brand-50"
               >
                 {useOriginal ? <Crop size={16} /> : <ImageIcon size={16} />}
                 {useOriginal ? "명함만 잘라낸 사진으로" : "잘못 잘렸나요? 원래 사진으로"}
@@ -366,7 +366,7 @@ export function ReviewForm({
               value={info[f.key]}
               onChange={(e) => setInfo((prev) => ({ ...prev, [f.key]: e.target.value }))}
               autoComplete="off"
-              className="h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+              className="h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
               {...INPUT_PROPS[f.key]}
             />
           </label>
@@ -378,7 +378,7 @@ export function ReviewForm({
             type="date"
             value={receivedOn}
             onChange={(e) => setReceivedOn(e.target.value)}
-            className="h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
@@ -389,7 +389,7 @@ export function ReviewForm({
             onChange={(e) => setMemo(e.target.value)}
             rows={3}
             placeholder="어디서 만났는지, 기억할 점 등"
-            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
@@ -411,7 +411,7 @@ export function ReviewForm({
           <button
             type="submit"
             disabled={saving}
-            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-60"
+            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-60"
           >
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
             {saving ? "저장 중…" : saveLabel}

@@ -30,7 +30,7 @@ export function GoogleSyncButton({ count }: { count: number }) {
         type="button"
         onClick={run}
         disabled={pending}
-        className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-semibold text-white active:bg-blue-700 disabled:opacity-60"
+        className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-60"
       >
         {pending ? <Loader2 size={17} className="animate-spin" /> : <RefreshCw size={17} />}
         {pending ? `${count}명 보내는 중…` : `지금 동기화 (${count}명)`}

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { MeetingForm } from "../../meeting-form";
 import { loadMeetingContext, UUID } from "../../load";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "만남 기록 수정 · 명함 네트워크" };
 
@@ -14,7 +15,7 @@ export default function EditMeetingPage({ params }: PageProps<"/people/[id]/meet
       fallback={
         <>
           <PageHeader title="만남 기록 수정" />
-          <p className="px-5 py-8 text-gray-500">불러오는 중…</p>
+          <PageSkeleton />
         </>
       }
     >

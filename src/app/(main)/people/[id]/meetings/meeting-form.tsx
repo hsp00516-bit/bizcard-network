@@ -114,7 +114,7 @@ export function MeetingForm({
             defaultValue={meeting?.notes ?? ""}
             rows={5}
             placeholder="나눈 이야기, 관심사, 다음에 할 일 등"
-            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
@@ -134,7 +134,7 @@ export function MeetingForm({
           <button
             type="submit"
             disabled={pending}
-            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-60"
+            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-60"
           >
             {pending ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
             {pending ? "저장 중…" : "저장"}

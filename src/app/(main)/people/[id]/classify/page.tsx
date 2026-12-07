@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadTaxonomy } from "@/lib/taxonomy";
 import { PageHeader } from "@/components/page-header";
 import { ClassifyForm } from "./classify-form";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "분류 · 명함 네트워크" };
 
@@ -15,7 +16,7 @@ export default function ClassifyPage({ params }: PageProps<"/people/[id]/classif
       fallback={
         <>
           <PageHeader title="분류" />
-          <p className="px-5 py-8 text-gray-500">불러오는 중…</p>
+          <PageSkeleton />
         </>
       }
     >

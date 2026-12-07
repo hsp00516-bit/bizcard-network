@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { MeetingForm } from "../meeting-form";
 import { loadMeetingContext } from "../load";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "만남 기록 추가 · 명함 네트워크" };
 
@@ -11,7 +12,7 @@ export default function NewMeetingPage({ params }: PageProps<"/people/[id]/meeti
       fallback={
         <>
           <PageHeader title="만남 기록 추가" />
-          <p className="px-5 py-8 text-gray-500">불러오는 중…</p>
+          <PageSkeleton />
         </>
       }
     >

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { QuestionForm } from "./question-form";
 import { ConnectSuggestions, type ConnectItem } from "./connect-suggestions";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "AI 추천 · 명함 네트워크" };
 
@@ -26,10 +27,10 @@ export default function AiPage() {
           </p>
           <QuestionForm mode="path" />
         </section>
-        <Suspense fallback={<p className="text-sm text-gray-400">불러오는 중…</p>}>
+        <Suspense fallback={<BlockSkeleton />}>
           <Connections />
         </Suspense>
-        <Suspense fallback={<p className="text-sm text-gray-400">지난 질문 불러오는 중…</p>}>
+        <Suspense fallback={<BlockSkeleton />}>
           <History />
         </Suspense>
       </div>
@@ -93,7 +94,7 @@ async function History() {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">지난 질문</h2>
-      <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+      <ul className="divide-y divide-gray-100 rounded-xl bg-white shadow-card">
         {rows.map((r) => (
           <li key={r.id}>
             <Link href={`/ai/q/${r.id}`} className="flex items-center gap-2 px-4 py-3 active:bg-gray-50">

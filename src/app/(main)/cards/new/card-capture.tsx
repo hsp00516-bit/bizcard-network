@@ -118,7 +118,7 @@ export function CardCapture() {
         type="button"
         onClick={read}
         disabled={!images.front || reading}
-        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:bg-gray-300"
+        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
       >
         {reading ? (
           <>
@@ -154,7 +154,7 @@ export function CardCapture() {
             setBatch(true);
           }}
           disabled={reading}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-base font-medium text-blue-700 active:bg-blue-100"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 text-base font-medium text-brand-700 active:bg-brand-100"
         >
           <ImagesIcon size={20} /> 여러 장 한꺼번에
         </button>

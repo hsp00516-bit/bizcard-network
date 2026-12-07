@@ -20,7 +20,7 @@ export function LoginForm() {
           inputMode="email"
           required
           defaultValue={state?.email}
-          className="h-12 rounded-xl border border-gray-300 px-4 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          className="h-12 rounded-xl border border-gray-300 px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         />
       </label>
 
@@ -31,7 +31,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="h-12 rounded-xl border border-gray-300 px-4 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          className="h-12 rounded-xl border border-gray-300 px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         />
       </label>
 
@@ -44,7 +44,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 h-12 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-60"
+        className="mt-2 h-12 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-60"
       >
         {pending ? "로그인 중…" : "로그인"}
       </button>

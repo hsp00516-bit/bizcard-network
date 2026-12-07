@@ -11,4 +11,4 @@ export const CARD_INPUT_PROPS: Partial<Record<CardFieldKey, InputHTMLAttributes<
 };
 
 export const FIELD_INPUT_CLASS =
-  "h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+  "h-11 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100";

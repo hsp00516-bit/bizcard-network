@@ -44,7 +44,7 @@ export function SameEventSuggestions({ personId, groups }: { personId: string; g
                 onClick={() =>
                   run(`all-${g.eventId}`, () => connectTogether(personId, g.people.map((p) => p.id), g.label))
                 }
-                className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-xs font-semibold text-white disabled:opacity-60"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand-600 px-2.5 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {pending && busy === `all-${g.eventId}` && <Loader2 size={13} className="animate-spin" />}
                 모두 연결 ({g.people.length})
@@ -73,7 +73,7 @@ export function SameEventSuggestions({ personId, groups }: { personId: string; g
                     type="button"
                     disabled={pending}
                     onClick={() => run(`ok-${key}`, () => connectTogether(personId, [p.id], g.label))}
-                    className="h-8 shrink-0 rounded-lg border border-blue-300 bg-white px-2.5 text-xs font-medium text-blue-700 active:bg-blue-50 disabled:opacity-60"
+                    className="h-8 shrink-0 rounded-lg border border-brand-300 bg-white px-2.5 text-xs font-medium text-brand-700 active:bg-brand-50 disabled:opacity-60"
                   >
                     연결
                   </button>

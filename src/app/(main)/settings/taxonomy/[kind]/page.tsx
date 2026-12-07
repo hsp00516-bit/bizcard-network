@@ -5,6 +5,7 @@ import { loadTaxonomy } from "@/lib/taxonomy";
 import { PageHeader } from "@/components/page-header";
 import { isTaxonomyKind, TAXONOMY_KINDS } from "../kinds";
 import { FlatEditor, OrgEditor } from "./taxonomy-editor";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "분류 관리 · 명함 네트워크" };
 
@@ -14,7 +15,7 @@ export default function TaxonomyPage({ params }: PageProps<"/settings/taxonomy/[
       fallback={
         <>
           <PageHeader title="분류 관리" />
-          <p className="px-5 py-8 text-gray-500">불러오는 중…</p>
+          <PageSkeleton />
         </>
       }
     >

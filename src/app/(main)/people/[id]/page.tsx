@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteOldCard } from "./actions";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "사람 상세 · 명함 네트워크" };
 
@@ -21,7 +22,7 @@ export default function PersonPage({ params }: PageProps<"/people/[id]">) {
   return (
     <>
       <PageHeader title="사람" back={{ href: "/people", label: "사람 목록" }} />
-      <Suspense fallback={<p className="px-5 py-8 text-gray-500">불러오는 중…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <PersonDetail params={params} />
       </Suspense>
     </>
@@ -233,7 +234,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
           </div>
         )}
         {classified ? (
-          <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          <dl className="divide-y divide-gray-100 card">
             <div className="flex gap-3 px-4 py-2.5">
               <dt className="w-16 shrink-0 text-sm text-gray-500">조직 유형</dt>
               <dd className="min-w-0">
@@ -253,7 +254,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
               <dd className="flex min-w-0 flex-wrap gap-1.5">
                 {expertiseNames.length ? (
                   expertiseNames.map((n) => (
-                    <span key={n} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-sm text-blue-700">
+                    <span key={n} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm text-brand-700">
                       {n}
                     </span>
                   ))
@@ -287,7 +288,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       {/* 연락처 정보 */}
       <section>
         <h3 className="mb-2 text-sm font-semibold text-gray-500">정보</h3>
-        <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+        <dl className="divide-y divide-gray-100 card">
           {infoRows.map((row) => (
             <div key={row.label} className="flex gap-3 px-4 py-2.5">
               <dt className="w-16 shrink-0 text-sm text-gray-500">{row.label}</dt>
@@ -296,7 +297,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                   row.href ? (
                     <a
                       href={row.href}
-                      className="text-blue-700 underline-offset-2 active:underline"
+                      className="text-brand-700 underline-offset-2 active:underline"
                       {...(row.label === "웹사이트" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     >
                       {row.value}
@@ -316,7 +317,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       {/* 메모 */}
       <section>
         <h3 className="mb-2 text-sm font-semibold text-gray-500">메모</h3>
-        <p className="whitespace-pre-wrap rounded-2xl border border-gray-200 px-4 py-3">
+        <p className="whitespace-pre-wrap card px-4 py-3">
           {person.memo || <span className="text-gray-300">메모가 없어요</span>}
         </p>
       </section>
@@ -327,7 +328,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
           <h3 className="text-sm font-semibold text-gray-500">만남 기록 ({meetings.length})</h3>
           <Link
             href={`/people/${person.id}/meetings/new`}
-            className="flex h-9 items-center gap-1 rounded-lg bg-blue-50 px-3 text-sm font-medium text-blue-700 active:bg-blue-100"
+            className="flex h-9 items-center gap-1 rounded-lg bg-brand-50 px-3 text-sm font-medium text-brand-700 active:bg-brand-100"
           >
             <Plus size={16} /> 만남 추가
           </Link>
@@ -337,7 +338,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
             언제, 어디서 만났고 무슨 이야기를 했는지 남겨 두세요
           </p>
         ) : (
-          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          <ul className="divide-y divide-gray-100 card">
             {meetings.map((m) => (
               <li key={m.id}>
                 <Link
@@ -347,7 +348,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                   <p className="flex flex-wrap items-center gap-x-2 text-sm">
                     <span className="font-semibold text-gray-800">{m.met_on}</span>
                     {m.events?.name && (
-                      <span className="flex items-center gap-1 text-blue-700">
+                      <span className="flex items-center gap-1 text-brand-700">
                         <CalendarDays size={14} /> {m.events.name}
                       </span>
                     )}
@@ -371,7 +372,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
           <h3 className="text-sm font-semibold text-gray-500">관계 ({relations.length})</h3>
           <Link
             href={`/people/${person.id}/relations/new`}
-            className="flex h-9 items-center gap-1 rounded-lg bg-blue-50 px-3 text-sm font-medium text-blue-700 active:bg-blue-100"
+            className="flex h-9 items-center gap-1 rounded-lg bg-brand-50 px-3 text-sm font-medium text-brand-700 active:bg-brand-100"
           >
             <Plus size={16} /> 관계 추가
           </Link>
@@ -382,7 +383,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
             거래처, 협력 파트너, 소개해 준 사람 등 다른 사람과의 관계를 이어 두세요
           </p>
         ) : (
-          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          <ul className="divide-y divide-gray-100 card">
             {relations.map((r) => (
               <li key={r.id} className="flex items-center gap-2 px-4 py-3">
                 <Link href={`/people/${r.other.id}`} className="min-w-0 flex-1 active:opacity-70">
@@ -390,7 +391,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                     <span className="font-medium">{r.other.name}</span>
                     {r.other.company && <span className="text-sm text-gray-500"> · {r.other.company}</span>}
                   </p>
-                  <p className="flex flex-wrap items-center gap-1 text-sm text-blue-700">
+                  <p className="flex flex-wrap items-center gap-1 text-sm text-brand-700">
                     <Link2 size={14} />
                     {r.relationship_types?.name ?? "관계"}
                     {r.relationship_types?.is_directed && (
@@ -420,14 +421,14 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
         {history.length === 0 ? (
           <p className="text-sm text-gray-400">예전 명함은 없어요. 이직·승진으로 새 명함을 받으면 여기에 쌓여요.</p>
         ) : (
-          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+          <ul className="divide-y divide-gray-100 card">
             {cards.map((c) => (
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-gray-500">
                     {c.received_on}
                     {c.is_current && (
-                      <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700">
+                      <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700">
                         현재
                       </span>
                     )}
@@ -482,7 +483,7 @@ function ContactButton({
     );
   }
   return (
-    <a href={href} download={download || undefined} className={`${base} bg-blue-50 text-blue-700 active:bg-blue-100`}>
+    <a href={href} download={download || undefined} className={`${base} bg-brand-50 text-brand-700 active:bg-brand-100`}>
       {icon}
       {label}
     </a>

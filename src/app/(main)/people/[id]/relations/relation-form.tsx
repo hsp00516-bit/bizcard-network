@@ -62,7 +62,7 @@ export function RelationForm({
             <b>{person.name}</b>님과 연결할 사람
           </h2>
           {other ? (
-            <div className="flex items-center gap-3 rounded-xl border border-blue-500 bg-blue-50 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-xl border border-brand-500 bg-brand-50 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{other.name}</p>
                 <p className="truncate text-sm text-gray-500">{describe(other) || "소속 정보 없음"}</p>
@@ -87,11 +87,11 @@ export function RelationForm({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="이름이나 회사로 찾기"
                   autoComplete="off"
-                  className="h-11 w-full rounded-lg border border-gray-300 pl-10 pr-3 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  className="h-11 w-full rounded-lg border border-gray-300 pl-10 pr-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 />
               </div>
               {query.trim() && (
-                <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+                <ul className="divide-y divide-gray-100 rounded-xl bg-white shadow-card">
                   {results.length === 0 ? (
                     <li className="px-4 py-3 text-sm text-gray-400">맞는 사람이 없어요</li>
                   ) : (
@@ -155,7 +155,7 @@ export function RelationForm({
                   onClick={() => setForward(f)}
                   aria-pressed={on}
                   className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-left ${
-                    on ? "border-blue-500 bg-blue-50" : "border-gray-200"
+                    on ? "border-brand-500 bg-brand-50" : "border-gray-200"
                   }`}
                 >
                   <b>{from.name}</b> <ArrowRight size={16} className="text-gray-400" /> <b>{to.name}</b>
@@ -174,7 +174,7 @@ export function RelationForm({
             rows={3}
             maxLength={500}
             placeholder="예: 2025년부터 동물약 공급 거래 중"
-            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
@@ -194,7 +194,7 @@ export function RelationForm({
           <button
             type="submit"
             disabled={pending || !other || !typeId}
-            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-50"
+            className="flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-50"
           >
             {pending ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
             {pending ? "저장 중…" : "저장"}

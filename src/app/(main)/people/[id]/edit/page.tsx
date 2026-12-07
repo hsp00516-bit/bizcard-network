@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { EditForm, type EditablePerson } from "./edit-form";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "사람 정보 수정 · 명함 네트워크" };
 
@@ -14,7 +15,7 @@ export default function EditPersonPage({ params }: PageProps<"/people/[id]/edit"
       fallback={
         <>
           <PageHeader title="사람 정보 수정" />
-          <p className="px-5 py-8 text-gray-500">불러오는 중…</p>
+          <PageSkeleton />
         </>
       }
     >

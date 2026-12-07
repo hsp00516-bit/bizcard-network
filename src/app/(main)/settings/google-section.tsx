@@ -30,7 +30,7 @@ export async function GoogleSection({ status }: { status: Promise<string | undef
   const hasKeys = googleConfig() !== null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 px-4 py-4">
+    <div className="flex flex-col gap-3 card px-4 py-4">
       {message && (
         <p className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
           {message.text}
@@ -77,7 +77,7 @@ export async function GoogleSection({ status }: { status: Promise<string | undef
             // 구글 화면으로 이동해야 하므로 일반 링크 (앱 안 이동 아님)
             <a
               href="/api/google/connect"
-              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-semibold text-white active:bg-blue-700"
+              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700"
             >
               <ContactRound size={17} /> 구글 주소록 연결
             </a>

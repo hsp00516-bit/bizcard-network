@@ -42,7 +42,7 @@ export function QuestionForm({ mode = "question" }: { mode?: keyof typeof MODES 
         rows={m.rows}
         maxLength={500}
         placeholder={m.placeholder}
-        className="rounded-xl border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+        className="rounded-xl border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
       />
 
       {!text.trim() && (
@@ -69,7 +69,7 @@ export function QuestionForm({ mode = "question" }: { mode?: keyof typeof MODES 
       <button
         type="submit"
         disabled={pending || text.trim().length < m.minLength}
-        className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-50"
+        className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:opacity-50"
       >
         {pending ? <Loader2 size={18} className="animate-spin" /> : <Icon size={18} />}
         {pending ? "AI가 내 네트워크를 살펴보는 중… (10~30초)" : m.button}

@@ -62,9 +62,9 @@ function ItemRow({
               onChange={(e) => setName(e.target.value)}
               autoFocus
               maxLength={40}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-blue-500 px-2 text-base outline-none"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-brand-500 px-2 text-base outline-none"
             />
-            <button type="submit" disabled={pending} className="h-9 rounded-lg bg-blue-600 px-3 text-sm text-white">
+            <button type="submit" disabled={pending} className="h-9 rounded-lg bg-brand-600 px-3 text-sm text-white">
               저장
             </button>
             <button
@@ -159,12 +159,12 @@ function AddRow({ kind, parentId, placeholder }: { kind: string; parentId: strin
           onChange={(e) => setName(e.target.value)}
           placeholder={placeholder}
           maxLength={40}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-blue-600"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-base outline-none focus:border-brand-600"
         />
         <button
           type="submit"
           disabled={pending || !name.trim()}
-          className="flex h-10 shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-gray-300"
+          className="flex h-10 shrink-0 items-center gap-1 rounded-lg bg-brand-600 px-3 text-sm font-medium text-white disabled:bg-gray-300"
         >
           {pending ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} 추가
         </button>
@@ -177,7 +177,7 @@ function AddRow({ kind, parentId, placeholder }: { kind: string; parentId: strin
 // ── 전문 분야·역할·관계 유형 (한 줄 목록) ──────────────────────
 export function FlatEditor({ kind, items }: { kind: string; items: Item[] }) {
   return (
-    <div className="rounded-2xl border border-gray-200 px-4">
+    <div className="card px-4">
       <ul className="divide-y divide-gray-100">
         {items.map((item, i) => (
           <ItemRow key={item.id} kind={kind} item={item} first={i === 0} last={i === items.length - 1} />
@@ -210,12 +210,12 @@ function OrgGroupCard({ group, first, last }: { group: Group; first: boolean; la
   const { pending, error, run } = useAction();
 
   return (
-    <div className={`rounded-2xl border border-gray-200 px-4 ${group.is_active ? "" : "bg-gray-50"}`}>
+    <div className={`card px-4 ${group.is_active ? "" : "bg-gray-50"}`}>
       <ul>
         <ItemRow kind="org" item={group} first={first} last={last} color={group.color} />
       </ul>
       <div className="flex gap-3 pb-2 text-sm">
-        <button type="button" onClick={() => setOpen((v) => !v)} className="text-blue-700">
+        <button type="button" onClick={() => setOpen((v) => !v)} className="text-brand-700">
           세부 분류 {group.children.length}개 {open ? "접기" : "보기·고치기"}
         </button>
         <button type="button" onClick={() => setPicking((v) => !v)} className="flex items-center gap-1 text-gray-600">

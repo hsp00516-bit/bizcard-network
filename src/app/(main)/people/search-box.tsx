@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 
 const INPUT_CLASS =
-  "h-11 w-full rounded-xl border border-gray-200 bg-gray-50 pl-10 pr-10 text-base outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100";
+  "h-11 w-full rounded-xl border border-transparent bg-white pl-10 pr-10 text-base shadow-card outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100";
 
 // 입력할 때마다 주소(?q=)를 바꿔서 목록을 다시 불러온다
 export function SearchBox() {

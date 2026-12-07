@@ -157,7 +157,7 @@ export function CardPhotoEditor({
           type="button"
           onClick={save}
           disabled={!changed || Boolean(busy)}
-          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:bg-gray-300"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
         >
           {busy === "save" && <Loader2 size={18} className="animate-spin" />}
           {busy === "save" ? "저장 중…" : "이대로 저장"}

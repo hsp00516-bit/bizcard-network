@@ -9,6 +9,7 @@ import type { PathAnswer } from "@/lib/intro-path";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteQuery } from "../../actions";
+import { PageSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "AI 추천 결과 · 명함 네트워크" };
 
@@ -18,7 +19,7 @@ export default function AnswerPage({ params }: PageProps<"/ai/q/[id]">) {
   return (
     <>
       <PageHeader title="AI 추천 결과" back={{ href: "/ai", label: "AI 추천" }} />
-      <Suspense fallback={<p className="px-5 py-8 text-gray-500">불러오는 중…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <Answer params={params} />
       </Suspense>
     </>
@@ -85,10 +86,10 @@ async function Answer({ params }: { params: PageProps<"/ai/q/[id]">["params"] })
             </p>
           ) : (
             routes.map((route, ri) => (
-              <div key={ri} className="rounded-2xl border border-gray-200 px-4 py-3">
+              <div key={ri} className="card px-4 py-3">
                 <p className="mb-2 text-xs font-semibold text-gray-400">경로 {ri + 1}</p>
                 <div className="flex items-center gap-2 text-sm">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">
                     나
                   </span>
                 </div>
@@ -171,12 +172,12 @@ async function Answer({ params }: { params: PageProps<"/ai/q/[id]">["params"] })
                   {p ? (
                     <Link
                       href={`/people/${p.id}`}
-                      className="flex gap-3 rounded-2xl border border-gray-200 px-4 py-3 active:bg-gray-50"
+                      className="flex gap-3 card px-4 py-3 active:bg-gray-50"
                     >
                       {body}
                     </Link>
                   ) : (
-                    <div className="flex gap-3 rounded-2xl border border-gray-200 px-4 py-3 opacity-60">{body}</div>
+                    <div className="flex gap-3 card px-4 py-3 opacity-60">{body}</div>
                   )}
                 </li>
               );

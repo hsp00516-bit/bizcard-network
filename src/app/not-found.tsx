@@ -9,7 +9,7 @@ export default function NotFound() {
       <p className="text-sm text-gray-500">주소가 잘못되었거나, 지워진 사람일 수 있어요.</p>
       <Link
         href="/people"
-        className="mt-4 inline-flex h-12 items-center rounded-xl bg-blue-600 px-6 text-base font-semibold text-white active:bg-blue-700"
+        className="mt-4 inline-flex h-12 items-center rounded-xl bg-brand-600 px-6 text-base font-semibold text-white active:bg-brand-700"
       >
         사람 목록으로 가기
       </Link>

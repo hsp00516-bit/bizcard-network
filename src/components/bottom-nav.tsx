@@ -36,7 +36,7 @@ function NavBar({ activeHref }: { activeHref: string | null }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-16 flex-col items-center justify-center gap-1 text-xs ${
-                  active ? "font-semibold text-blue-600" : "text-gray-500"
+                  active ? "font-semibold text-brand-600" : "text-gray-500"
                 }`}
               >
                 <Icon size={24} strokeWidth={active ? 2.4 : 1.8} />

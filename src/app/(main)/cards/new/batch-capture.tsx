@@ -219,12 +219,12 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
     const percent = items.length ? Math.round((readCount / items.length) * 100) : 0;
     return (
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 px-5 py-16 text-center">
-        <Loader2 size={40} className="animate-spin text-blue-600" />
+        <Loader2 size={40} className="animate-spin text-brand-600" />
         <p className="text-lg font-semibold">
           {readCount} / {items.length} 읽는 중…
         </p>
         <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${percent}%` }} />
         </div>
         <p className="text-sm text-gray-500">화면을 닫지 말고 잠시 기다려 주세요.</p>
       </div>
@@ -272,7 +272,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
           <button
             type="button"
             onClick={() => finish("people")}
-            className="h-12 flex-1 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700"
+            className="h-12 flex-1 rounded-xl bg-brand-600 text-base font-semibold text-white active:bg-brand-700"
           >
             사람 목록 보기
           </button>
@@ -340,7 +340,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
             {items.map((item, i) => {
               const canPair = !item.back && i + 1 < items.length && !items[i + 1].back;
               return (
-                <li key={item.id} className="flex items-center gap-3 rounded-xl border border-gray-200 p-2">
+                <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white shadow-card p-2">
                   <span className="w-6 shrink-0 text-center text-sm font-semibold text-gray-400">{i + 1}</span>
                   <div className="flex shrink-0 gap-1">
                     {[item.front, item.back].filter((p): p is Picked => Boolean(p)).map((p, k) => (
@@ -368,7 +368,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
                         <button
                           type="button"
                           onClick={() => pairWithNext(i)}
-                          className="flex items-center gap-1 text-xs font-medium text-blue-700"
+                          className="flex items-center gap-1 text-xs font-medium text-brand-700"
                         >
                           <ArrowDownToLine size={13} /> 다음 사진을 뒷면으로
                         </button>
@@ -389,7 +389,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
           </ul>
 
           {/* 어디서 받은 명함인지: 적어 두면 저장할 때 만남 기록이 함께 남음 */}
-          <section className="flex flex-col gap-2 rounded-xl border border-gray-200 p-3">
+          <section className="flex flex-col gap-2 rounded-xl bg-white shadow-card p-3">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
               <CalendarDays size={16} /> 어디서 받은 명함인가요? <span className="font-normal text-gray-400">(선택)</span>
             </p>
@@ -435,7 +435,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
             type="button"
             onClick={readAll}
             disabled={Boolean(preparing)}
-            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white shadow-lg active:bg-blue-700 disabled:bg-gray-300"
+            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white shadow-lg active:bg-brand-700 disabled:bg-gray-300"
           >
             <ScanText size={20} /> {items.length}장 글자 읽기
           </button>

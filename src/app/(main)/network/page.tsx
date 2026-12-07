@@ -7,6 +7,7 @@ import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
 import { NetworkMap } from "./network-map";
 import type { MapFilters, MapLink, MapPerson } from "./types";
+import { Skeleton } from "@/components/skeleton";
 
 export const metadata = { title: "네트워크 지도 · 명함 네트워크" };
 
@@ -14,7 +15,7 @@ export default function NetworkPage() {
   return (
     <>
       <PageHeader title="네트워크 지도" />
-      <Suspense fallback={<p className="px-5 py-8 text-gray-500">지도를 불러오는 중…</p>}>
+      <Suspense fallback={<Skeleton className="m-4 h-[60vh] rounded-2xl" />}>
         <MapData />
       </Suspense>
     </>
@@ -73,7 +74,7 @@ async function MapData() {
         <p>명함을 추가하면 여기에 나타나요.</p>
         <Link
           href="/cards/new"
-          className="mt-5 inline-flex h-12 items-center rounded-xl bg-blue-600 px-6 text-base font-semibold text-white active:bg-blue-700"
+          className="mt-5 inline-flex h-12 items-center rounded-xl bg-brand-600 px-6 text-base font-semibold text-white active:bg-brand-700"
         >
           명함 추가하기
         </Link>

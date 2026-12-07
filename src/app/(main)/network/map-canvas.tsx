@@ -12,7 +12,7 @@ type N = NodeObject<GNode>;
 type L = LinkObject<GNode, GLink>;
 
 const NO_COLOR = "#9CA3AF"; // 분류 안 된 사람
-const ME_COLOR = "#1D4ED8";
+const ME_COLOR = "#2D5BFF";
 
 // 그리기 도구가 선의 양 끝을 사람 정보로 바꿔 넣으므로 id만 꺼내는 도우미
 const idOf = (v: unknown) =>
@@ -225,7 +225,7 @@ export function MapCanvas({
             onClick={() => setPanel(panel === "filter" ? null : "filter")}
             aria-pressed={panel === "filter"}
             className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm shadow-sm ${
-              filterCount ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 active:bg-gray-100"
+              filterCount ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 active:bg-gray-100"
             }`}
           >
             <SlidersHorizontal size={16} /> 필터{filterCount > 0 && ` ${filterCount}`}
@@ -243,7 +243,7 @@ export function MapCanvas({
 
       {/* 색깔 설명 */}
       {panel === "legend" && (
-        <div className="absolute left-3 top-16 max-h-[60%] overflow-y-auto rounded-2xl border border-gray-200 bg-white/95 p-3 text-sm shadow-lg">
+        <div className="absolute left-3 top-16 max-h-[60%] overflow-y-auto card/95 p-3 text-sm shadow-lg">
           <ul className="flex flex-col gap-1.5">
             <li className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full" style={{ backgroundColor: ME_COLOR }} /> 나
@@ -273,7 +273,7 @@ export function MapCanvas({
 
       {/* 필터 */}
       {panel === "filter" && (
-        <div className="absolute inset-x-3 top-16 flex max-h-[70%] flex-col rounded-2xl border border-gray-200 bg-white shadow-lg">
+        <div className="absolute inset-x-3 top-16 flex max-h-[70%] flex-col card shadow-lg">
           <div className="flex flex-col gap-4 overflow-y-auto p-4">
             <ChipGroup
               title="조직 유형"
@@ -318,7 +318,7 @@ export function MapCanvas({
       )}
 
       {!sel && visible && panel === null && (
-        <p className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 rounded-full bg-blue-600 px-3 py-1 text-xs font-medium text-white shadow">
+        <p className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white shadow">
           필터: {visible.size}명 해당
         </p>
       )}
@@ -330,7 +330,7 @@ export function MapCanvas({
       )}
 
       {sel && (
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-lg">
+        <div className="absolute inset-x-3 bottom-3 card p-4 shadow-lg">
           <div className="flex items-start gap-3">
             <span
               className="mt-1.5 h-3 w-3 shrink-0 rounded-full"
@@ -356,7 +356,7 @@ export function MapCanvas({
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">{sel.orgLabel ?? "조직 유형 없음"}</span>
             {sel.role && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">{sel.role}</span>}
             {sel.expertise.map((e) => (
-              <span key={e} className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">
+              <span key={e} className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">
                 {e}
               </span>
             ))}
@@ -372,7 +372,7 @@ export function MapCanvas({
 
           <Link
             href={`/people/${sel.id}`}
-            className="mt-3 flex h-11 items-center justify-center gap-1 rounded-xl bg-blue-600 text-sm font-semibold text-white active:bg-blue-700"
+            className="mt-3 flex h-11 items-center justify-center gap-1 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700"
           >
             상세 보기 <ChevronRight size={16} />
           </Link>
