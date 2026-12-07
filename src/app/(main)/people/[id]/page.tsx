@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -37,6 +38,8 @@ type Person = {
   address: string | null;
   website: string | null;
   memo: string | null;
+  org_type_id: string | null;
+  role_id: string | null;
   created_at: string;
 };
 
@@ -71,10 +74,11 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: person }, { data: cardsData }, { data: meetingsData }] = await Promise.all([
+  const [{ data: person }, { data: cardsData }, { data: meetingsData }, { data: expertiseData }, taxonomy] =
+    await Promise.all([
     supabase
       .from("people")
-      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, created_at")
+      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, created_at")
       .eq("id", id)
       .eq("is_me", false)
       .maybeSingle<Person>(),
@@ -91,11 +95,20 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       .eq("person_id", id)
       .order("met_on", { ascending: false })
       .order("created_at", { ascending: false }),
+    supabase.from("person_expertise").select("expertise_id").eq("person_id", id),
+    loadTaxonomy(supabase),
   ]);
   if (!person) notFound();
 
   const cards = (cardsData ?? []) as Card[];
   const meetings = (meetingsData ?? []) as unknown as Meeting[];
+
+  // 분류 표시용 이름
+  const orgType = describeOrgType(taxonomy, person.org_type_id);
+  const chosenExpertise = new Set((expertiseData ?? []).map((r) => r.expertise_id as string));
+  const expertiseNames = taxonomy.expertise.filter((e) => chosenExpertise.has(e.id)).map((e) => e.name);
+  const roleName = taxonomy.roles.find((r) => r.id === person.role_id)?.name ?? null;
+  const classified = Boolean(orgType || expertiseNames.length || roleName);
 
   // 비공개 사진 → 1시간짜리 임시 주소
   const paths = cards.flatMap((c) => [c.front_image_path, c.back_image_path]).filter((p): p is string => Boolean(p));
@@ -158,6 +171,59 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
           />
           <ContactButton href={person.email ? `mailto:${person.email}` : null} icon={<Mail size={20} />} label="메일" />
         </div>
+      </section>
+
+      {/* 분류 */}
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-500">분류</h3>
+          <Link
+            href={`/people/${person.id}/classify`}
+            className="flex h-9 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+          >
+            <Tags size={15} /> {classified ? "분류 수정" : "분류하기"}
+          </Link>
+        </div>
+        {classified ? (
+          <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+            <div className="flex gap-3 px-4 py-2.5">
+              <dt className="w-16 shrink-0 text-sm text-gray-500">조직 유형</dt>
+              <dd className="min-w-0">
+                {orgType ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: orgType.color }} />
+                    <span className="font-medium">{orgType.group}</span>
+                    {orgType.sub && <span className="text-gray-500">› {orgType.sub}</span>}
+                  </span>
+                ) : (
+                  <span className="text-gray-300">-</span>
+                )}
+              </dd>
+            </div>
+            <div className="flex gap-3 px-4 py-2.5">
+              <dt className="w-16 shrink-0 text-sm text-gray-500">전문 분야</dt>
+              <dd className="flex min-w-0 flex-wrap gap-1.5">
+                {expertiseNames.length ? (
+                  expertiseNames.map((n) => (
+                    <span key={n} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-sm text-blue-700">
+                      {n}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-gray-300">-</span>
+                )}
+              </dd>
+            </div>
+            <div className="flex gap-3 px-4 py-2.5">
+              <dt className="w-16 shrink-0 text-sm text-gray-500">역할</dt>
+              <dd>{roleName ?? <span className="text-gray-300">-</span>}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
+            아직 분류하지 않았어요. 조직 유형·전문 분야·역할을 정해 두면 네트워크 지도와 추천에 쓰여요.
+          </p>
+        )}
       </section>
 
       {/* 현재 명함 사진 */}

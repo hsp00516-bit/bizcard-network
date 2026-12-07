@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, Contact, SearchX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import { Notice, PageHeader } from "@/components/page-header";
 import { SearchBox, SearchBoxFallback } from "./search-box";
 
@@ -29,6 +30,7 @@ type PersonRow = {
   name: string;
   company: string | null;
   title: string | null;
+  org_type_id: string | null;
 };
 
 // 이름·회사·휴대폰·전화에서 찾기.
@@ -57,12 +59,12 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   let request = supabase
     .from("people")
-    .select("id, name, company, title")
+    .select("id, name, company, title, org_type_id")
     .eq("is_me", false)
     .order("name");
   if (query) request = request.or(buildSearchFilter(query));
 
-  const { data, error } = await request;
+  const [{ data, error }, taxonomy] = await Promise.all([request, loadTaxonomy(supabase)]);
 
   if (error) {
     return (
@@ -102,25 +104,35 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
         {query ? `검색 결과 ${people.length}명` : `총 ${people.length}명`}
       </p>
       <ul className="divide-y divide-gray-100">
-        {people.map((p) => (
-          <li key={p.id}>
-            <Link
-              href={`/people/${p.id}`}
-              className="flex items-center gap-3 px-5 py-3 active:bg-gray-50"
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 font-semibold text-blue-700">
-                {p.name.slice(0, 1)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{p.name}</p>
-                <p className="truncate text-sm text-gray-500">
-                  {[p.company, p.title].filter(Boolean).join(" · ") || "소속 정보 없음"}
-                </p>
-              </div>
-              <ChevronRight size={18} className="text-gray-300" />
-            </Link>
-          </li>
-        ))}
+        {people.map((p) => {
+          // 조직 유형이 정해진 사람은 그 색깔 동그라미 (네트워크 지도와 같은 색)
+          const org = describeOrgType(taxonomy, p.org_type_id);
+          return (
+            <li key={p.id}>
+              <Link
+                href={`/people/${p.id}`}
+                className="flex items-center gap-3 px-5 py-3 active:bg-gray-50"
+              >
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-semibold ${
+                    org ? "text-white" : "bg-gray-100 text-gray-500"
+                  }`}
+                  style={org ? { backgroundColor: org.color } : undefined}
+                  title={org ? org.group : "분류 안 됨"}
+                >
+                  {p.name.slice(0, 1)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{p.name}</p>
+                  <p className="truncate text-sm text-gray-500">
+                    {[p.company, p.title].filter(Boolean).join(" · ") || "소속 정보 없음"}
+                  </p>
+                </div>
+                <ChevronRight size={18} className="text-gray-300" />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
