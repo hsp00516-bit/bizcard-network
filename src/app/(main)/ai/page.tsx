@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronRight, Route, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { QuestionForm } from "./question-form";
@@ -14,17 +15,17 @@ export default function AiPage() {
   return (
     <>
       <PageHeader title="AI 추천" />
-      <div className="flex flex-col gap-8 px-5 py-5">
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">누구를 만나면 좋을까요?</h2>
-          <p className="text-sm text-gray-500">하고 싶은 일을 적으면 내가 만난 사람 중에서 순서대로 추천해 줘요.</p>
+      <div className="flex flex-col gap-4 px-4 py-4">
+        <section className="card flex flex-col gap-3 p-4">
+          <SectionTitle icon={<Sparkles size={18} />} tone="bg-brand-50 text-brand-600" title="누구를 만나면 좋을까요?">
+            하고 싶은 일을 적으면 내가 만난 사람 중에서 순서대로 추천해 줘요.
+          </SectionTitle>
           <QuestionForm />
         </section>
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">소개 경로 찾기</h2>
-          <p className="text-sm text-gray-500">
+        <section className="card flex flex-col gap-3 p-4">
+          <SectionTitle icon={<Route size={18} />} tone="bg-emerald-50 text-emerald-600" title="소개 경로 찾기">
             아직 모르는 사람이나 기관을 적으면, 내 네트워크에서 누구를 거쳐 소개받으면 좋을지 찾아 줘요.
-          </p>
+          </SectionTitle>
           <QuestionForm mode="path" />
         </section>
         <Suspense fallback={<BlockSkeleton />}>
@@ -93,7 +94,7 @@ async function History() {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">지난 질문</h2>
+      <h2 className="px-1 text-sm font-semibold text-gray-500">지난 질문</h2>
       <ul className="divide-y divide-gray-100 rounded-xl bg-white shadow-card">
         {rows.map((r) => (
           <li key={r.id}>
@@ -120,5 +121,17 @@ async function History() {
         ))}
       </ul>
     </section>
+  );
+}
+
+function SectionTitle({ icon, tone, title, children }: { icon: ReactNode; tone: string; title: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}>{icon}</span>
+      <div className="min-w-0">
+        <h2 className="font-bold">{title}</h2>
+        <p className="mt-0.5 text-sm text-gray-500">{children}</p>
+      </div>
+    </div>
   );
 }

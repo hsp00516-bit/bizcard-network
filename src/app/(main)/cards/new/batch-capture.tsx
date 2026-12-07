@@ -265,7 +265,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
           <button
             type="button"
             onClick={() => finish("again")}
-            className="h-12 flex-1 rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
+            className="h-12 flex-1 rounded-xl border border-gray-300 bg-white text-base font-medium text-gray-700 active:bg-gray-50"
           >
             더 올리기
           </button>
@@ -299,7 +299,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={Boolean(preparing) || items.length >= MAX_PHOTOS}
-        className="flex h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-600 active:bg-gray-50 disabled:opacity-50"
+        className="flex h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-white text-gray-600 active:bg-gray-50 disabled:opacity-50"
       >
         {preparing ? (
           <>

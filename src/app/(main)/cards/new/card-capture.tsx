@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImageIcon, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
+import { Camera, ChevronRight, ImageIcon, Images as ImagesIcon, Loader2, PencilLine, ScanText, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
 import { resizeImage, revokePicked, type Picked } from "@/lib/image";
 import { requestOcr } from "@/lib/ocr-client";
@@ -96,7 +96,12 @@ export function CardCapture() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-5">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4">
+      <section className="card flex flex-col gap-4 p-4">
+      <div>
+        <h2 className="font-bold">명함 한 장 등록</h2>
+        <p className="mt-0.5 text-sm text-gray-500">밝은 곳에서 명함이 화면에 꽉 차게 찍으면 더 잘 읽어요</p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <PhotoSlot
           label="앞면"
@@ -145,8 +150,9 @@ export function CardCapture() {
       >
         <PencilLine size={16} /> 글자 읽기 없이 직접 입력
       </button>
+      </section>
 
-      <div className="border-t border-gray-100 pt-5">
+      <section className="card p-4">
         <button
           type="button"
           onClick={() => {
@@ -154,14 +160,18 @@ export function CardCapture() {
             setBatch(true);
           }}
           disabled={reading}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 text-base font-medium text-brand-700 active:bg-brand-100"
+          className="flex w-full items-center gap-3 text-left active:opacity-70"
         >
-          <ImagesIcon size={20} /> 여러 장 한꺼번에
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+            <ImagesIcon size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">여러 장 한꺼번에</span>
+            <span className="block text-sm text-gray-500">행사에서 받은 명함을 앨범에서 골라 한 번에 처리해요</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-gray-300" />
         </button>
-        <p className="mt-2 text-center text-xs text-gray-400">
-          행사에서 받은 명함을 앨범에서 여러 장 골라 한 번에 처리해요
-        </p>
-      </div>
+      </section>
     </div>
   );
 }
@@ -194,7 +204,7 @@ function PhotoSlot({
       </p>
 
       {picked ? (
-        <div className="relative aspect-[3/2] overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+        <div className="relative aspect-[3/2] overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
           {/* eslint-disable-next-line @next/next/no-img-element -- 내 기기 안의 미리보기 사진 */}
           <img src={picked.url} alt={`${label} 미리보기`} className="h-full w-full object-contain" />
           <button
@@ -207,19 +217,19 @@ function PhotoSlot({
           </button>
         </div>
       ) : (
-        <div className="flex aspect-[3/2] flex-col overflow-hidden rounded-xl border-2 border-dashed border-gray-300">
+        <div className="flex aspect-[3/2] flex-col overflow-hidden rounded-xl border-2 border-dashed border-brand-200 bg-brand-50/40">
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
-            className="flex flex-1 items-center justify-center gap-1.5 text-sm text-gray-600 active:bg-gray-50"
+            className="flex flex-1 items-center justify-center gap-1.5 text-sm font-medium text-brand-700 active:bg-brand-50"
           >
             <Camera size={18} /> 촬영
           </button>
-          <div className="border-t border-dashed border-gray-300" />
+          <div className="border-t border-dashed border-brand-200" />
           <button
             type="button"
             onClick={() => albumRef.current?.click()}
-            className="flex flex-1 items-center justify-center gap-1.5 text-sm text-gray-600 active:bg-gray-50"
+            className="flex flex-1 items-center justify-center gap-1.5 text-sm font-medium text-brand-700 active:bg-brand-50"
           >
             <ImageIcon size={18} /> 앨범
           </button>

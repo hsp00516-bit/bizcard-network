@@ -63,7 +63,7 @@ export async function GoogleSection({ status }: { status: Promise<string | undef
             message="앱이 더 이상 구글 주소록을 바꾸지 않아요. 이미 구글에 저장된 연락처는 그대로 남아요."
             confirmLabel="연결 끊기"
             action={disconnectGoogle}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-gray-300 text-sm text-gray-600 active:bg-gray-50"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white text-sm text-gray-600 active:bg-gray-50"
           >
             <Unplug size={16} /> 연결 끊기
           </ConfirmButton>

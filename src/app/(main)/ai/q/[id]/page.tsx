@@ -60,7 +60,7 @@ async function Answer({ params }: { params: PageProps<"/ai/q/[id]">["params"] })
 
   return (
     <div className="flex flex-col gap-6 px-5 py-5">
-      <section className="rounded-2xl bg-gray-50 px-4 py-3">
+      <section className="rounded-2xl bg-brand-50 px-4 py-3">
         <p className="text-xs text-gray-400">
           {new Date(row.created_at as string).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}에 {isPath ? "찾은 소개 경로" : "물어본 질문"}
         </p>

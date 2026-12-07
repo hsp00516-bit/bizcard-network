@@ -334,7 +334,7 @@ export function ReviewForm({
                 type="button"
                 onClick={turn}
                 disabled={turning}
-                className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50 disabled:opacity-60"
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 active:bg-gray-50 disabled:opacity-60"
               >
                 {turning ? <Loader2 size={16} className="animate-spin" /> : <RotateCw size={16} />} 돌리기
               </button>
@@ -404,7 +404,7 @@ export function ReviewForm({
             type="button"
             onClick={onRetake}
             disabled={saving}
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white text-base font-medium text-gray-700 active:bg-gray-50"
           >
             <RotateCcw size={18} /> {retakeLabel}
           </button>

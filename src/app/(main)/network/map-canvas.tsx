@@ -134,7 +134,7 @@ export function MapCanvas({
   return (
     <div
       ref={boxRef}
-      className="relative h-[calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] touch-none overflow-hidden bg-gray-50"
+      className="relative h-[calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] touch-none overflow-hidden bg-canvas"
     >
       {size && (
         <ForceGraph2D<GNode, GLink>
@@ -215,7 +215,7 @@ export function MapCanvas({
           type="button"
           onClick={() => setPanel(panel === "legend" ? null : "legend")}
           aria-pressed={panel === "legend"}
-          className="flex h-10 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-sm text-gray-700 shadow-sm active:bg-gray-100"
+          className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium text-gray-700 shadow-card active:bg-gray-100"
         >
           <Palette size={16} /> 색깔
         </button>
@@ -224,8 +224,8 @@ export function MapCanvas({
             type="button"
             onClick={() => setPanel(panel === "filter" ? null : "filter")}
             aria-pressed={panel === "filter"}
-            className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm shadow-sm ${
-              filterCount ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 active:bg-gray-100"
+            className={`flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium shadow-card ${
+              filterCount ? "border-brand-600 bg-brand-600 text-white" : "border-transparent bg-white text-gray-700 active:bg-gray-100"
             }`}
           >
             <SlidersHorizontal size={16} /> 필터{filterCount > 0 && ` ${filterCount}`}
@@ -234,7 +234,7 @@ export function MapCanvas({
             type="button"
             onClick={() => fgRef.current?.zoomToFit(400, 40)}
             aria-label="전체 보기"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm active:bg-gray-100"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-gray-600 shadow-card active:bg-gray-100"
           >
             <Maximize2 size={18} />
           </button>
@@ -243,7 +243,7 @@ export function MapCanvas({
 
       {/* 색깔 설명 */}
       {panel === "legend" && (
-        <div className="absolute left-3 top-16 max-h-[60%] overflow-y-auto card/95 p-3 text-sm shadow-lg">
+        <div className="absolute left-3 top-16 max-h-[60%] overflow-y-auto card p-3 text-sm shadow-lg">
           <ul className="flex flex-col gap-1.5">
             <li className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full" style={{ backgroundColor: ME_COLOR }} /> 나

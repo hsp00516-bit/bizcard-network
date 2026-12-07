@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Loader2, Sparkles, Users } from "lucide-react";
 import { decideConnection, findConnections } from "./actions";
 
 export type ConnectItem = {
@@ -48,8 +48,13 @@ export function ConnectSuggestions({ items }: { items: ConnectItem[] }) {
   }
 
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">서로 연결하면 좋을 두 사람</h2>
+    <section className="card flex flex-col gap-3 p-4">
+      <h2 className="flex items-center gap-2 font-bold">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+          <Users size={18} />
+        </span>
+        서로 연결하면 좋을 두 사람
+      </h2>
       <p className="text-sm text-gray-500">
         AI가 소개해 주면 서로 도움이 될 짝을 찾아요. <b>연결</b>하면 관계로 저장되고, <b>무시</b>하면 다시 제안하지 않아요.
       </p>

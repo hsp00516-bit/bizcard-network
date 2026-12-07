@@ -67,10 +67,10 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
           </ul>
         </section>
 
-        <form action={logout}>
+        <form action={logout} className="card overflow-hidden">
           <button
             type="submit"
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
+            className="flex h-12 w-full items-center gap-2 px-4 text-base font-medium text-red-600 active:bg-red-50"
           >
             <LogOut size={18} />
             로그아웃
