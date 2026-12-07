@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Crop, ImageIcon, Loader2, RotateCcw, RotateCw, Save, X } from "lucide-react";
+import { CalendarDays, Crop, ImageIcon, Loader2, RotateCcw, RotateCw, Save, X } from "lucide-react";
 import { rotateClockwise, type Photo } from "@/lib/image";
 import { CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
 import type { Images, Side } from "./card-capture";
 
 type SaveMode = "" | "new" | "merge" | "overwrite";
+
+export type EventTag = { name: string; date: string; location: string };
 
 type Duplicate = {
   id: string;
@@ -161,6 +163,7 @@ export function ReviewForm({
   notice,
   retakeLabel = "다시 찍기",
   saveLabel = "저장",
+  event,
 }: {
   images: Images;
   initialInfo: CardInfo;
@@ -171,11 +174,12 @@ export function ReviewForm({
   notice?: string | null; // 예: 글자 읽기 실패 안내
   retakeLabel?: string;
   saveLabel?: string;
+  event?: EventTag | null; // 여러 장 모드: 함께 남길 행사 만남 기록
 }) {
   const [info, setInfo] = useState<CardInfo>(initialInfo);
   const [memo, setMemo] = useState("");
   // 처음 화면에 들어올 때 한 번만 오늘 날짜로
-  const [receivedOn, setReceivedOn] = useState(todayLocal);
+  const [receivedOn, setReceivedOn] = useState(() => event?.date ?? todayLocal());
   const [side, setSide] = useState<Side>(images.front ? "front" : "back");
   const [zoom, setZoom] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -235,6 +239,11 @@ export function ReviewForm({
       form.append("info", JSON.stringify(info));
       form.append("memo", memo);
       form.append("received_on", receivedOn);
+      if (event) {
+        form.append("event_name", event.name);
+        form.append("event_date", event.date);
+        if (event.location) form.append("event_location", event.location);
+      }
       form.append("mode", mode);
       if (targetPersonId) form.append("target_person_id", targetPersonId);
       if (ocrRaw) form.append("ocr_raw", JSON.stringify(ocrRaw));
@@ -267,11 +276,19 @@ export function ReviewForm({
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5 px-5 py-5 md:grid md:grid-cols-2 md:items-start md:gap-8">
-      {(progress || notice) && (
+      {(progress || notice || event) && (
         <div className="flex flex-col gap-2 md:col-span-2">
           {progress && (
             <p className="text-sm font-semibold text-blue-700">
               명함 확인 {progress}
+            </p>
+          )}
+          {event && (
+            <p className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+              <CalendarDays size={16} className="shrink-0" />
+              <span>
+                저장하면 만남 기록도 함께 남아요: <b>{event.name}</b> ({event.date})
+              </span>
             </p>
           )}
           {notice && (

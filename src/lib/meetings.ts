@@ -1,8 +1,8 @@
 import "server-only";
 
-import type { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Supabase = SupabaseClient;
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

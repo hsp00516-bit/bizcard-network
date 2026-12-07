@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { cleanCardInfo, CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { suggestClassification } from "@/lib/classify";
+import { DATE_RE, findOrCreateEvent } from "@/lib/meetings";
 
 const BUCKET = "card-images";
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -48,15 +49,52 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2) 새 사람으로 저장
+  // 2) 새 사람으로 저장 / 3) 기존 사람에 합치기·덮어쓰기
+  let res: NextResponse;
   if (mode === "" || mode === "new") {
-    return saveAsNewPerson(supabase, user.id, input);
+    res = await saveAsNewPerson(supabase, user.id, input);
+  } else {
+    const targetId = String(form.get("target_person_id") ?? "");
+    if (!targetId) return fail("합칠 사람을 골라 주세요.", 400);
+    res = await saveToExistingPerson(supabase, user.id, targetId, input, mode);
   }
 
-  // 3) 기존 사람에 합치기 / 덮어쓰기
-  const targetId = String(form.get("target_person_id") ?? "");
-  if (!targetId) return fail("합칠 사람을 골라 주세요.", 400);
-  return saveToExistingPerson(supabase, user.id, targetId, input, mode);
+  // 4) 여러 장 올리기에서 행사명을 적었으면 만남 기록도 함께 남긴다 (실패해도 명함 저장은 유지)
+  const event = parseEvent(form);
+  if (res.ok && event) {
+    const { personId } = (await res.clone().json()) as { personId?: string };
+    if (personId) await addEventMeeting(supabase, personId, event);
+  }
+  return res;
+}
+
+type EventInput = { name: string; date: string; location: string | null };
+
+function parseEvent(form: FormData): EventInput | null {
+  const name = String(form.get("event_name") ?? "").trim().slice(0, 100);
+  const date = String(form.get("event_date") ?? "");
+  if (!name || !DATE_RE.test(date)) return null;
+  const location = String(form.get("event_location") ?? "").trim().slice(0, 100) || null;
+  return { name, date, location };
+}
+
+async function addEventMeeting(supabase: SupabaseClient, personId: string, event: EventInput) {
+  try {
+    const eventId = await findOrCreateEvent(supabase, event.name, event.date, event.location);
+    // 같은 행사 만남이 이미 있으면 또 만들지 않는다 (덮어쓰기로 다시 저장한 경우 등)
+    const { count } = await supabase
+      .from("meetings")
+      .select("id", { count: "exact", head: true })
+      .eq("person_id", personId)
+      .eq("event_id", eventId);
+    if (count) return;
+    const { error } = await supabase
+      .from("meetings")
+      .insert({ person_id: personId, event_id: eventId, met_on: event.date, location: event.location });
+    if (error) throw error;
+  } catch (e) {
+    console.error("[행사 만남 기록 실패]", e);
+  }
 }
 
 // ── 입력값 정리 ─────────────────────────────────────────────

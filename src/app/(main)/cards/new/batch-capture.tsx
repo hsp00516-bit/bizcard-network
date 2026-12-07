@@ -2,12 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, CheckCircle2, ChevronLeft, ImagePlus, Loader2, ScanText, Unlink, X } from "lucide-react";
+import { ArrowDownToLine, CalendarDays, CheckCircle2, ChevronLeft, ImagePlus, Loader2, ScanText, Unlink, X } from "lucide-react";
 import { emptyCardInfo, type CardInfo } from "@/lib/card";
 import { resizeImage, revokePicked, type Picked } from "@/lib/image";
 import { requestOcr } from "@/lib/ocr-client";
 import { withCrop } from "@/lib/perspective";
-import { ReviewForm } from "./review-form";
+import { FIELD_INPUT_CLASS } from "@/components/card-field-props";
+import { ReviewForm, type EventTag } from "./review-form";
+import { listRecentEvents, type RecentEvent } from "./actions";
+
+function todayLocal() {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 import type { Images } from "./card-capture";
 
 const MAX_PHOTOS = 30; // 한 번에 고를 수 있는 사진 수
@@ -38,6 +46,28 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
   const [index, setIndex] = useState(0);
   const [stats, setStats] = useState({ saved: 0, skipped: 0 });
   const [error, setError] = useState<string | null>(null);
+  // 행사 정보 (선택)
+  const [eventName, setEventName] = useState("");
+  const [eventDate, setEventDate] = useState(todayLocal);
+  const [eventLocation, setEventLocation] = useState("");
+  const [recentEvents, setRecentEvents] = useState<RecentEvent[]>([]);
+  useEffect(() => {
+    listRecentEvents()
+      .then(setRecentEvents)
+      .catch(() => {});
+  }, []);
+  const eventTag: EventTag | null = eventName.trim()
+    ? { name: eventName.trim(), date: eventDate, location: eventLocation.trim() }
+    : null;
+
+  // 예전 행사명을 고르면 그 날짜·장소를 채움
+  function chooseEvent(name: string) {
+    setEventName(name);
+    const ev = recentEvents.find((e) => e.name === name);
+    if (!ev) return;
+    if (ev.held_on) setEventDate(ev.held_on);
+    if (ev.location) setEventLocation((prev) => prev || ev.location || "");
+  }
   const inputRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
 
@@ -215,6 +245,7 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
         notice={result.error ? `글자를 읽지 못했어요 (${result.error}). 사진을 보고 직접 입력해 주세요.` : null}
         retakeLabel="건너뛰기"
         saveLabel={isLast ? "저장하고 끝내기" : "저장하고 다음"}
+        event={eventTag}
         onRetake={() => goNext("skipped")}
         onSaved={() => goNext("saved")}
       />
@@ -356,6 +387,49 @@ export function BatchCapture({ onExit }: { onExit: () => void }) {
               );
             })}
           </ul>
+
+          {/* 어디서 받은 명함인지: 적어 두면 저장할 때 만남 기록이 함께 남음 */}
+          <section className="flex flex-col gap-2 rounded-xl border border-gray-200 p-3">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+              <CalendarDays size={16} /> 어디서 받은 명함인가요? <span className="font-normal text-gray-400">(선택)</span>
+            </p>
+            <input
+              value={eventName}
+              onChange={(e) => chooseEvent(e.target.value)}
+              list="batch-event-options"
+              autoComplete="off"
+              placeholder="행사명 (예: 2026 약국경영 세미나)"
+              className={FIELD_INPUT_CLASS}
+            />
+            <datalist id="batch-event-options">
+              {recentEvents.map((ev) => (
+                <option key={`${ev.name}-${ev.held_on}`} value={ev.name}>
+                  {ev.held_on ?? ""}
+                </option>
+              ))}
+            </datalist>
+            {eventName.trim() && (
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  aria-label="행사 날짜"
+                  className={`${FIELD_INPUT_CLASS} w-40 shrink-0`}
+                />
+                <input
+                  value={eventLocation}
+                  onChange={(e) => setEventLocation(e.target.value)}
+                  autoComplete="off"
+                  placeholder="장소 (선택)"
+                  className={`${FIELD_INPUT_CLASS} min-w-0 flex-1`}
+                />
+              </div>
+            )}
+            <p className="text-xs text-gray-400">
+              적어 두면 저장하는 사람마다 이 행사의 만남 기록이 함께 남아요.
+            </p>
+          </section>
 
           <button
             type="button"
