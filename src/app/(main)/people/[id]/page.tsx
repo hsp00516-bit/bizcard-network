@@ -13,6 +13,7 @@ import { CardHero } from "@/components/card-hero";
 import { DetailTabs, type TabKey } from "./detail-tabs";
 import { FavoriteButton } from "./favorite-button";
 import { PersonGroups } from "./person-groups";
+import { FollowUp } from "./follow-up";
 import { loadGroups } from "@/lib/groups";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteOldCard } from "./actions";
@@ -52,6 +53,8 @@ type Person = {
   ai_suggestion: AiSuggestion | null;
   created_at: string;
   is_favorite: boolean;
+  follow_up_on: string | null;
+  follow_up_note: string | null;
 };
 
 type RelPerson = { id: string; name: string; company: string | null };
@@ -108,7 +111,7 @@ async function PersonDetail({
     await Promise.all([
     supabase
       .from("people")
-      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, ai_suggestion, created_at, is_favorite")
+      .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, org_type_id, role_id, ai_suggestion, created_at, is_favorite, follow_up_on, follow_up_note")
       .eq("id", id)
       .eq("is_me", false)
       .maybeSingle<Person>(),
@@ -195,6 +198,14 @@ async function PersonDetail({
   // ── 정보 탭 ──
   const infoTab = (
     <>
+      <FollowUp
+        personId={person.id}
+        personName={person.name}
+        company={person.company}
+        phone={person.mobile ?? person.phone}
+        date={person.follow_up_on}
+        note={person.follow_up_note}
+      />
       <PersonGroups
         personId={person.id}
         groups={groups}

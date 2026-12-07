@@ -15,6 +15,8 @@ import { parseSort, type SortKey } from "./sort";
 import { IndexBar } from "./index-bar";
 import { ThumbFixer } from "./thumb-fixer";
 import { GroupChips } from "./group-chips";
+import { DueList } from "./due-list";
+import { todayKst } from "@/lib/follow-up";
 import { loadGroups } from "@/lib/groups";
 import { ListSkeleton } from "@/components/skeleton";
 
@@ -56,6 +58,8 @@ type PersonRow = {
   ai_suggestion: unknown;
   created_at: string;
   is_favorite: boolean;
+  follow_up_on: string | null;
+  follow_up_note: string | null;
 };
 
 type Section = { key: string; anchor?: string; title: string; people: PersonRow[] };
@@ -120,7 +124,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
 
   let request = supabase
     .from("people")
-    .select("id, name, company, title, org_type_id, ai_suggestion, created_at, is_favorite")
+    .select("id, name, company, title, org_type_id, ai_suggestion, created_at, is_favorite, follow_up_on, follow_up_note")
     .eq("is_me", false);
   if (query) request = request.or(buildSearchFilter(query));
   // 그룹을 골랐으면 그 그룹 사람만
@@ -211,6 +215,7 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
     }
   }
 
+  const today = todayKst();
   const sections = buildSections(people, sort);
   // 즐겨찾기는 맨 위에 한 번 더 모아서 보여 준다 (아래 원래 자리에도 그대로 있음)
   const favorites = groupId ? [] : people.filter((p) => p.is_favorite).sort((a, b) => ko(a.name, b.name));
@@ -220,6 +225,15 @@ async function PeopleList({ searchParams }: { searchParams: PageProps<"/people">
   return (
     <>
       <ThumbFixer items={missing} />
+      {!query && !groupId && (
+        <DueList
+          today={today}
+          items={people
+            .filter((p) => p.follow_up_on && p.follow_up_on <= today)
+            .sort((a, b) => a.follow_up_on!.localeCompare(b.follow_up_on!))
+            .map((p) => ({ id: p.id, name: p.name, company: p.company, date: p.follow_up_on!, note: p.follow_up_note }))}
+        />
+      )}
       {!query && !groupId && (
         <BulkSuggest personIds={people.filter((p) => !p.org_type_id && !p.ai_suggestion).map((p) => p.id)} />
       )}

@@ -176,3 +176,20 @@ export async function setPersonGroups(personId: string, groupIds: string[]): Pro
   revalidatePath("/people", "layout");
   return undefined;
 }
+
+// ── 다음 연락 날짜 정하기 / 지우기(완료) ──────────────────────
+export async function setFollowUp(personId: string, date: string | null, note?: string | null): Promise<EditState> {
+  if (!UUID.test(personId)) return { error: "잘못된 요청이에요." };
+  if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "날짜가 올바르지 않아요." };
+  const supabase = await requireUser();
+  const update: Record<string, string | null> = { follow_up_on: date };
+  if (date === null) update.follow_up_note = null;
+  else if (note !== undefined) update.follow_up_note = note?.trim().slice(0, 200) || null;
+  const { error } = await supabase.from("people").update(update).eq("id", personId).eq("is_me", false);
+  if (error) {
+    console.error("[다음 연락 저장 실패]", error);
+    return { error: "저장하지 못했어요." };
+  }
+  revalidatePath("/", "layout"); // 하단 메뉴 숫자 배지까지 새로
+  return undefined;
+}

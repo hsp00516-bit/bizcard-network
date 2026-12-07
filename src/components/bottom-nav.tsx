@@ -15,9 +15,9 @@ const RIGHT = [
 ] as const;
 const CAPTURE = "/cards/new";
 
-export function BottomNav() {
+export function BottomNav({ dueCount = 0 }: { dueCount?: number }) {
   const pathname = usePathname();
-  return <NavBar activeHref={pathname} />;
+  return <NavBar activeHref={pathname} dueCount={dueCount} />;
 }
 
 // 현재 주소를 아직 모를 때(불러오는 중) 보여 줄 메뉴 (선택 표시 없음)
@@ -28,7 +28,19 @@ export function BottomNavFallback() {
 const isActive = (activeHref: string | null, href: string) =>
   activeHref !== null && (activeHref === href || activeHref.startsWith(`${href}/`));
 
-function Tab({ href, label, icon: Icon, active }: { href: string; label: string; icon: typeof Camera; active: boolean }) {
+function Tab({
+  href,
+  label,
+  icon: Icon,
+  active,
+  badge = 0,
+}: {
+  href: string;
+  label: string;
+  icon: typeof Camera;
+  active: boolean;
+  badge?: number;
+}) {
   return (
     <li className="flex-1">
       <Link
@@ -38,20 +50,30 @@ function Tab({ href, label, icon: Icon, active }: { href: string; label: string;
           active ? "font-semibold text-brand-600" : "text-gray-500"
         }`}
       >
-        <Icon size={23} strokeWidth={active ? 2.3 : 1.8} />
+        <span className="relative">
+          <Icon size={23} strokeWidth={active ? 2.3 : 1.8} />
+          {badge > 0 && (
+            <span
+              className="absolute -right-2.5 -top-1.5 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+              aria-label={`연락할 사람 ${badge}명`}
+            >
+              {badge > 99 ? "99+" : badge}
+            </span>
+          )}
+        </span>
         {label}
       </Link>
     </li>
   );
 }
 
-function NavBar({ activeHref }: { activeHref: string | null }) {
+function NavBar({ activeHref, dueCount = 0 }: { activeHref: string | null; dueCount?: number }) {
   const captureActive = isActive(activeHref, CAPTURE);
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200/80 bg-white/95 backdrop-blur">
       <ul className="mx-auto flex max-w-md items-end pb-[env(safe-area-inset-bottom)]">
         {LEFT.map((t) => (
-          <Tab key={t.href} {...t} active={isActive(activeHref, t.href)} />
+          <Tab key={t.href} {...t} active={isActive(activeHref, t.href)} badge={t.href === "/people" ? dueCount : 0} />
         ))}
 
         <li className="flex flex-1 justify-center">
