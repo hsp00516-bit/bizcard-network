@@ -29,7 +29,7 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
   // 상대방 연락처 QR 찍기
   const [scanning, setScanning] = useState(false);
 
-  async function pick(side: Side, file: File | undefined) {
+  async function pick(side: Side, file: File | undefined, autoRead = side === "front") {
     if (!file) return;
     setError(null);
     let picked: Picked;
@@ -44,7 +44,7 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
     const next = { ...images, [side]: picked };
     setImages(next);
     // 앞면을 찍으면 '글자 읽기'를 누르지 않아도 바로 읽기 시작 (뒷면을 먼저 찍었으면 같이 읽음)
-    if (side === "front") void read(next);
+    if (autoRead) void read(next);
   }
 
   function remove(side: Side) {
@@ -72,6 +72,12 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
     } finally {
       setReading(false);
     }
+  }
+
+  // 확인 화면에서 사진 다시 찍기: 그 면만 바꾸고 다시 읽는다 (다른 면은 그대로)
+  function retakePhoto(side: Side, file: File) {
+    setReview(null);
+    void pick(side, file, true);
   }
 
   function resetAll() {
@@ -107,6 +113,7 @@ export function CardCapture({ forMe = false }: { forMe?: boolean }) {
         initialInfo={review.info}
         ocrRaw={review.raw}
         onRetake={resetAll}
+        onRetakePhoto={review.raw ? retakePhoto : undefined}
         onSaved={() => {
           resetAll();
           router.push(forMe ? "/settings" : "/people");

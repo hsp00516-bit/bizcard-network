@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Crop, ImageIcon, Loader2, RotateCcw, RotateCw, Save, X } from "lucide-react";
+import { CalendarDays, Camera, Crop, ImageIcon, Loader2, RotateCcw, RotateCw, Save, X } from "lucide-react";
 import { rotateClockwise, type Photo } from "@/lib/image";
 import { CARD_FIELDS, type CardInfo } from "@/lib/card";
 import { CARD_INPUT_PROPS as INPUT_PROPS } from "@/components/card-field-props";
@@ -165,6 +165,7 @@ export function ReviewForm({
   saveLabel = "저장",
   event,
   forMe = false,
+  onRetakePhoto,
 }: {
   images: Images;
   initialInfo: CardInfo;
@@ -177,7 +178,9 @@ export function ReviewForm({
   saveLabel?: string;
   event?: EventTag | null; // 여러 장 모드: 함께 남길 행사 만남 기록
   forMe?: boolean; // 내 명함 등록: 받은 날짜·메모 없이 "나"에 저장
+  onRetakePhoto?: (side: Side, file: File) => void; // 한 장 등록: 사진 다시 찍기 (찍으면 다시 읽음)
 }) {
+  const retakeRef = useRef<HTMLInputElement>(null);
   const [info, setInfo] = useState<CardInfo>(initialInfo);
   const [memo, setMemo] = useState("");
   // 처음 화면에 들어올 때 한 번만 오늘 날짜로
@@ -331,6 +334,30 @@ export function ReviewForm({
           )}
           <p className="text-center text-xs text-gray-400">사진을 누르면 크게 볼 수 있어요</p>
           <div className="flex flex-wrap justify-center gap-2">
+            {onRetakePhoto && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => retakeRef.current?.click()}
+                  disabled={saving}
+                  className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 active:bg-gray-50 disabled:opacity-60"
+                >
+                  <Camera size={16} /> {images.front && images.back ? (side === "front" ? "앞면 다시 찍기" : "뒷면 다시 찍기") : "다시 찍기"}
+                </button>
+                <input
+                  ref={retakeRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) onRetakePhoto(images.front ? side : "back", file);
+                  }}
+                />
+              </>
+            )}
             {shown && (
               <button
                 type="button"
