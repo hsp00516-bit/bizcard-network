@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Link2, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Tags, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { describeOrgType, loadTaxonomy } from "@/lib/taxonomy";
 import type { AiSuggestion } from "@/lib/classify";
@@ -46,6 +46,17 @@ type Person = {
   created_at: string;
 };
 
+type RelPerson = { id: string; name: string; company: string | null };
+type Relation = {
+  id: string;
+  person_a_id: string;
+  person_b_id: string;
+  notes: string | null;
+  relationship_types: { name: string; is_directed: boolean } | null;
+  a: RelPerson;
+  b: RelPerson;
+};
+
 type Meeting = {
   id: string;
   met_on: string;
@@ -77,7 +88,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: person }, { data: cardsData }, { data: meetingsData }, { data: expertiseData }, taxonomy] =
+  const [{ data: person }, { data: cardsData }, { data: meetingsData }, { data: expertiseData }, taxonomy, { data: relData, error: relError }] =
     await Promise.all([
     supabase
       .from("people")
@@ -100,6 +111,14 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       .order("created_at", { ascending: false }),
     supabase.from("person_expertise").select("expertise_id").eq("person_id", id),
     loadTaxonomy(supabase),
+    supabase
+      .from("relationships")
+      .select(
+        "id, person_a_id, person_b_id, notes, relationship_types(name, is_directed), a:people!person_a_id(id, name, company), b:people!person_b_id(id, name, company)",
+      )
+      .eq("status", "confirmed")
+      .or(`person_a_id.eq.${id},person_b_id.eq.${id}`)
+      .order("created_at", { ascending: false }),
   ]);
   if (!person) notFound();
 
@@ -113,6 +132,11 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   const roleName = taxonomy.roles.find((r) => r.id === person.role_id)?.name ?? null;
   const classified = Boolean(orgType || expertiseNames.length || roleName);
   const suggestion = person.ai_suggestion;
+  if (relError) console.error("[관계 불러오기 실패]", relError);
+  const relations = ((relData ?? []) as unknown as Relation[]).map((r) => {
+    const isA = r.person_a_id === person.id;
+    return { ...r, isA, other: isA ? r.b : r.a };
+  });
 
   // 비공개 사진 → 1시간짜리 임시 주소
   const paths = cards.flatMap((c) => [c.front_image_path, c.back_image_path]).filter((p): p is string => Boolean(p));
@@ -330,6 +354,54 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                     )}
                   </p>
                   {m.notes && <p className="whitespace-pre-wrap text-gray-700">{m.notes}</p>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* 관계 */}
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-500">관계 ({relations.length})</h3>
+          <Link
+            href={`/people/${person.id}/relations/new`}
+            className="flex h-9 items-center gap-1 rounded-lg bg-blue-50 px-3 text-sm font-medium text-blue-700 active:bg-blue-100"
+          >
+            <Plus size={16} /> 관계 추가
+          </Link>
+        </div>
+        {relations.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
+            거래처, 협력 파트너, 소개해 준 사람 등 다른 사람과의 관계를 이어 두세요
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+            {relations.map((r) => (
+              <li key={r.id} className="flex items-center gap-2 px-4 py-3">
+                <Link href={`/people/${r.other.id}`} className="min-w-0 flex-1 active:opacity-70">
+                  <p className="truncate">
+                    <span className="font-medium">{r.other.name}</span>
+                    {r.other.company && <span className="text-sm text-gray-500"> · {r.other.company}</span>}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-1 text-sm text-blue-700">
+                    <Link2 size={14} />
+                    {r.relationship_types?.name ?? "관계"}
+                    {r.relationship_types?.is_directed && (
+                      <span className="flex items-center gap-1 text-gray-500">
+                        ({r.a.name} <ArrowRight size={12} /> {r.b.name})
+                      </span>
+                    )}
+                  </p>
+                  {r.notes && <p className="mt-0.5 text-sm text-gray-600">{r.notes}</p>}
+                </Link>
+                <Link
+                  href={`/people/${person.id}/relations/${r.id}/edit`}
+                  aria-label={`${r.other.name}님과의 관계 수정`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-400 active:bg-gray-100"
+                >
+                  <Pencil size={16} />
                 </Link>
               </li>
             ))}
