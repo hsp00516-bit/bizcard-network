@@ -26,7 +26,7 @@ async function NewRelationContent({ params }: { params: PageProps<"/people/[id]/
   const { person, others, types } = await loadRelationContext(id);
   return (
     <>
-      <PageHeader title="관계 추가" back={{ href: `/people/${id}`, label: "사람 상세" }} />
+      <PageHeader title="관계 추가" back={{ href: `/people/${id}?tab=relations`, label: "사람 상세" }} />
       <RelationForm person={person} people={others} types={types} relation={null} />
     </>
   );

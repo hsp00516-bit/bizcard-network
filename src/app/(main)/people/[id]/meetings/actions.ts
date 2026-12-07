@@ -63,7 +63,7 @@ export async function saveMeeting(
   }
 
   revalidatePath(`/people/${personId}`, "layout");
-  redirect(`/people/${personId}`);
+  redirect(`/people/${personId}?tab=meetings`);
 }
 
 // ── 만남 기록 삭제 ─────────────────────────────────────
@@ -84,5 +84,5 @@ export async function deleteMeeting(personId: string, meetingId: string): Promis
   await removeEventIfUnused(supabase, data[0].event_id);
 
   revalidatePath(`/people/${personId}`, "layout");
-  redirect(`/people/${personId}`);
+  redirect(`/people/${personId}?tab=meetings`);
 }

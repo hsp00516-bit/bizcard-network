@@ -186,7 +186,7 @@ export function RelationForm({
 
         <div className="flex gap-3">
           <Link
-            href={`/people/${person.id}`}
+            href={`/people/${person.id}?tab=relations`}
             className="flex h-12 flex-1 items-center justify-center rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
           >
             취소

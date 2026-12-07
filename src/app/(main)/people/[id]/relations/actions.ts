@@ -84,7 +84,7 @@ export async function saveRelation(
   }
 
   revalidatePath("/people", "layout");
-  redirect(`/people/${personId}`);
+  redirect(`/people/${personId}?tab=relations`);
 }
 
 // ── 관계 삭제 ──────────────────────────────────────────
@@ -102,7 +102,7 @@ export async function deleteRelation(personId: string, relId: string): Promise<R
     return { error: "삭제하지 못했어요." };
   }
   revalidatePath("/people", "layout");
-  redirect(`/people/${personId}`);
+  redirect(`/people/${personId}?tab=relations`);
 }
 
 // ── "함께 만남" 제안: 연결 / 무시 ─────────────────────────────

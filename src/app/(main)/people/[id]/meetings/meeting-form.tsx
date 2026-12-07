@@ -126,7 +126,7 @@ export function MeetingForm({
 
         <div className="mt-2 flex gap-3">
           <Link
-            href={`/people/${personId}`}
+            href={`/people/${personId}?tab=meetings`}
             className="flex h-12 flex-1 items-center justify-center rounded-xl border border-gray-300 text-base font-medium text-gray-700 active:bg-gray-50"
           >
             취소

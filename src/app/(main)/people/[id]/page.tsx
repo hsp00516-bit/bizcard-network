@@ -9,6 +9,8 @@ import { RequestSuggestionButton, SuggestionPanel } from "./ai-suggestion";
 import { SameEventSuggestions, type SameEventGroup } from "./same-event-suggestions";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
+import { CardHero } from "@/components/card-hero";
+import { DetailTabs, type TabKey } from "./detail-tabs";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteOldCard } from "./actions";
 import { PageSkeleton } from "@/components/skeleton";
@@ -18,12 +20,12 @@ export const metadata = { title: "사람 상세 · 명함 네트워크" };
 const BUCKET = "card-images";
 const SIGNED_URL_SECONDS = 60 * 60; // 비공개 사진 임시 주소 유효시간: 1시간
 
-export default function PersonPage({ params }: PageProps<"/people/[id]">) {
+export default function PersonPage({ params, searchParams }: PageProps<"/people/[id]">) {
   return (
     <>
-      <PageHeader title="사람" back={{ href: "/people", label: "사람 목록" }} />
+      <PageHeader title="명함" back={{ href: "/people", label: "명함첩" }} />
       <Suspense fallback={<PageSkeleton />}>
-        <PersonDetail params={params} />
+        <PersonDetail params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -81,8 +83,15 @@ type Card = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["params"] }) {
-  const { id } = await params;
+async function PersonDetail({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/people/[id]">["params"];
+  searchParams: PageProps<"/people/[id]">["searchParams"];
+}) {
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const initialTab: TabKey = tab === "meetings" || tab === "relations" ? tab : "info";
   if (!UUID.test(id)) notFound();
 
   const supabase = await createClient();
@@ -160,7 +169,6 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   const currentCard = cards.find((c) => c.is_current) ?? null;
   const history = cards.filter((c) => c !== currentCard);
 
-  const affiliation = [person.company, person.department, person.title].filter(Boolean).join(" · ");
   const website = person.website
     ? /^https?:\/\//i.test(person.website)
       ? person.website
@@ -178,43 +186,18 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
 
   const callNumber = person.mobile ?? person.phone;
 
-  return (
-    <div className="flex flex-col gap-6 px-5 py-5">
-      {/* 이름·소속·바로 연락 */}
-      <section>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold">{person.name}</h2>
-            <p className="mt-1 text-gray-600">{affiliation || "소속 정보 없음"}</p>
-          </div>
-          <Link
-            href={`/people/${person.id}/edit`}
-            className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
-          >
-            <Pencil size={15} /> 수정
-          </Link>
-        </div>
-        <div className="mt-4 grid grid-cols-4 gap-2">
-          <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />
-          <ContactButton
-            href={person.mobile ? `sms:${person.mobile}` : null}
-            icon={<MessageSquare size={20} />}
-            label="문자"
-          />
-          <ContactButton href={person.email ? `mailto:${person.email}` : null} icon={<Mail size={20} />} label="메일" />
-          <ContactButton href={`/api/vcard?id=${person.id}`} icon={<ContactRound size={20} />} label="연락처" download />
-        </div>
-      </section>
-
+  // ── 정보 탭 ──
+  const infoTab = (
+    <>
       {/* 분류 */}
       <section>
         <div className="mb-2 flex items-start justify-between gap-2">
-          <h3 className="pt-2 text-sm font-semibold text-gray-500">분류</h3>
+          <h3 className="px-1 pt-2 text-sm font-semibold text-gray-500">분류</h3>
           <div className="flex items-start gap-2">
             {!suggestion && <RequestSuggestionButton personId={person.id} />}
             <Link
               href={`/people/${person.id}/classify`}
-              className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
             >
               <Tags size={15} /> {classified ? "분류 수정" : "분류하기"}
             </Link>
@@ -234,8 +217,8 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
           </div>
         )}
         {classified ? (
-          <dl className="divide-y divide-gray-100 card">
-            <div className="flex gap-3 px-4 py-2.5">
+          <dl className="card divide-y divide-gray-100">
+            <div className="flex gap-3 px-4 py-3">
               <dt className="w-16 shrink-0 text-sm text-gray-500">조직 유형</dt>
               <dd className="min-w-0">
                 {orgType ? (
@@ -249,7 +232,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                 )}
               </dd>
             </div>
-            <div className="flex gap-3 px-4 py-2.5">
+            <div className="flex gap-3 px-4 py-3">
               <dt className="w-16 shrink-0 text-sm text-gray-500">전문 분야</dt>
               <dd className="flex min-w-0 flex-wrap gap-1.5">
                 {expertiseNames.length ? (
@@ -263,34 +246,24 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
                 )}
               </dd>
             </div>
-            <div className="flex gap-3 px-4 py-2.5">
+            <div className="flex gap-3 px-4 py-3">
               <dt className="w-16 shrink-0 text-sm text-gray-500">역할</dt>
               <dd>{roleName ?? <span className="text-gray-300">-</span>}</dd>
             </div>
           </dl>
         ) : (
-          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
+          <p className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-center text-sm text-gray-400">
             아직 분류하지 않았어요. 조직 유형·전문 분야·역할을 정해 두면 네트워크 지도와 추천에 쓰여요.
           </p>
         )}
       </section>
 
-      {/* 현재 명함 사진 */}
-      <section>
-        <h3 className="mb-2 text-sm font-semibold text-gray-500">현재 명함</h3>
-        {currentCard ? (
-          <CardPhotos photos={photosOf(currentCard)} cardId={currentCard.id} />
-        ) : (
-          <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-400">등록된 명함이 없어요</p>
-        )}
-      </section>
-
       {/* 연락처 정보 */}
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-gray-500">정보</h3>
-        <dl className="divide-y divide-gray-100 card">
+        <h3 className="mb-2 px-1 text-sm font-semibold text-gray-500">연락처</h3>
+        <dl className="card divide-y divide-gray-100">
           {infoRows.map((row) => (
-            <div key={row.label} className="flex gap-3 px-4 py-2.5">
+            <div key={row.label} className="flex gap-3 px-4 py-3">
               <dt className="w-16 shrink-0 text-sm text-gray-500">{row.label}</dt>
               <dd className="min-w-0 break-all">
                 {row.value ? (
@@ -316,112 +289,19 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
 
       {/* 메모 */}
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-gray-500">메모</h3>
-        <p className="whitespace-pre-wrap card px-4 py-3">
+        <h3 className="mb-2 px-1 text-sm font-semibold text-gray-500">메모</h3>
+        <p className="card whitespace-pre-wrap px-4 py-3">
           {person.memo || <span className="text-gray-300">메모가 없어요</span>}
         </p>
       </section>
 
-      {/* 만남 기록 */}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-500">만남 기록 ({meetings.length})</h3>
-          <Link
-            href={`/people/${person.id}/meetings/new`}
-            className="flex h-9 items-center gap-1 rounded-lg bg-brand-50 px-3 text-sm font-medium text-brand-700 active:bg-brand-100"
-          >
-            <Plus size={16} /> 만남 추가
-          </Link>
-        </div>
-        {meetings.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
-            언제, 어디서 만났고 무슨 이야기를 했는지 남겨 두세요
-          </p>
-        ) : (
-          <ul className="divide-y divide-gray-100 card">
-            {meetings.map((m) => (
-              <li key={m.id}>
-                <Link
-                  href={`/people/${person.id}/meetings/${m.id}/edit`}
-                  className="flex flex-col gap-1 px-4 py-3 active:bg-gray-50"
-                >
-                  <p className="flex flex-wrap items-center gap-x-2 text-sm">
-                    <span className="font-semibold text-gray-800">{m.met_on}</span>
-                    {m.events?.name && (
-                      <span className="flex items-center gap-1 text-brand-700">
-                        <CalendarDays size={14} /> {m.events.name}
-                      </span>
-                    )}
-                    {m.location && (
-                      <span className="flex items-center gap-1 text-gray-500">
-                        <MapPin size={14} /> {m.location}
-                      </span>
-                    )}
-                  </p>
-                  {m.notes && <p className="whitespace-pre-wrap text-gray-700">{m.notes}</p>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 관계 */}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-500">관계 ({relations.length})</h3>
-          <Link
-            href={`/people/${person.id}/relations/new`}
-            className="flex h-9 items-center gap-1 rounded-lg bg-brand-50 px-3 text-sm font-medium text-brand-700 active:bg-brand-100"
-          >
-            <Plus size={16} /> 관계 추가
-          </Link>
-        </div>
-        {sameEventGroups.length > 0 && <SameEventSuggestions personId={person.id} groups={sameEventGroups} />}
-        {relations.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
-            거래처, 협력 파트너, 소개해 준 사람 등 다른 사람과의 관계를 이어 두세요
-          </p>
-        ) : (
-          <ul className="divide-y divide-gray-100 card">
-            {relations.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 px-4 py-3">
-                <Link href={`/people/${r.other.id}`} className="min-w-0 flex-1 active:opacity-70">
-                  <p className="truncate">
-                    <span className="font-medium">{r.other.name}</span>
-                    {r.other.company && <span className="text-sm text-gray-500"> · {r.other.company}</span>}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-1 text-sm text-brand-700">
-                    <Link2 size={14} />
-                    {r.relationship_types?.name ?? "관계"}
-                    {r.relationship_types?.is_directed && (
-                      <span className="flex items-center gap-1 text-gray-500">
-                        ({r.a.name} <ArrowRight size={12} /> {r.b.name})
-                      </span>
-                    )}
-                  </p>
-                  {r.notes && <p className="mt-0.5 text-sm text-gray-600">{r.notes}</p>}
-                </Link>
-                <Link
-                  href={`/people/${person.id}/relations/${r.id}/edit`}
-                  aria-label={`${r.other.name}님과의 관계 수정`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-400 active:bg-gray-100"
-                >
-                  <Pencil size={16} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* 명함 이력 */}
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-gray-500">명함 이력 ({cards.length}장)</h3>
+        <h3 className="mb-2 px-1 text-sm font-semibold text-gray-500">명함 이력 ({cards.length}장)</h3>
         {history.length === 0 ? (
-          <p className="text-sm text-gray-400">예전 명함은 없어요. 이직·승진으로 새 명함을 받으면 여기에 쌓여요.</p>
+          <p className="px-1 text-sm text-gray-400">예전 명함은 없어요. 이직·승진으로 새 명함을 받으면 여기에 쌓여요.</p>
         ) : (
-          <ul className="divide-y divide-gray-100 card">
+          <ul className="card divide-y divide-gray-100">
             {cards.map((c) => (
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
@@ -458,7 +338,165 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       <p className="text-center text-xs text-gray-400">
         등록일 {new Date(person.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}
       </p>
-    </div>
+    </>
+  );
+
+  // ── 만남 탭 ──
+  const meetingsTab = (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="px-1 text-sm font-semibold text-gray-500">만남 기록 {meetings.length}번</h3>
+        <Link
+          href={`/people/${person.id}/meetings/new`}
+          className="flex h-9 items-center gap-1 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white active:bg-brand-700"
+        >
+          <Plus size={16} /> 만남 추가
+        </Link>
+      </div>
+      {meetings.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-400">
+          언제, 어디서 만났고 무슨 이야기를 했는지 남겨 두세요
+        </p>
+      ) : (
+        <ul className="card divide-y divide-gray-100">
+          {meetings.map((m) => (
+            <li key={m.id}>
+              <Link
+                href={`/people/${person.id}/meetings/${m.id}/edit`}
+                className="flex flex-col gap-1 px-4 py-3 active:bg-gray-50"
+              >
+                <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                  <span className="font-semibold text-gray-800">{m.met_on}</span>
+                  {m.events?.name && (
+                    <span className="flex items-center gap-1 text-brand-700">
+                      <CalendarDays size={14} /> {m.events.name}
+                    </span>
+                  )}
+                  {m.location && (
+                    <span className="flex items-center gap-1 text-gray-500">
+                      <MapPin size={14} /> {m.location}
+                    </span>
+                  )}
+                </p>
+                {m.notes && <p className="whitespace-pre-wrap text-gray-700">{m.notes}</p>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  // ── 관계 탭 ──
+  const relationsTab = (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="px-1 text-sm font-semibold text-gray-500">연결된 사람 {relations.length}명</h3>
+        <Link
+          href={`/people/${person.id}/relations/new`}
+          className="flex h-9 items-center gap-1 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white active:bg-brand-700"
+        >
+          <Plus size={16} /> 관계 추가
+        </Link>
+      </div>
+      {sameEventGroups.length > 0 && <SameEventSuggestions personId={person.id} groups={sameEventGroups} />}
+      {relations.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-400">
+          거래처, 협력 파트너, 소개해 준 사람 등 다른 사람과의 관계를 이어 두세요
+        </p>
+      ) : (
+        <ul className="card divide-y divide-gray-100">
+          {relations.map((r) => (
+            <li key={r.id} className="flex items-center gap-2 px-4 py-3">
+              <Link href={`/people/${r.other.id}`} className="min-w-0 flex-1 active:opacity-70">
+                <p className="truncate">
+                  <span className="font-medium">{r.other.name}</span>
+                  {r.other.company && <span className="text-sm text-gray-500"> · {r.other.company}</span>}
+                </p>
+                <p className="flex flex-wrap items-center gap-1 text-sm text-brand-700">
+                  <Link2 size={14} />
+                  {r.relationship_types?.name ?? "관계"}
+                  {r.relationship_types?.is_directed && (
+                    <span className="flex items-center gap-1 text-gray-500">
+                      ({r.a.name} <ArrowRight size={12} /> {r.b.name})
+                    </span>
+                  )}
+                </p>
+                {r.notes && <p className="mt-0.5 text-sm text-gray-600">{r.notes}</p>}
+              </Link>
+              <Link
+                href={`/people/${person.id}/relations/${r.id}/edit`}
+                aria-label={`${r.other.name}님과의 관계 수정`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-400 active:bg-gray-100"
+              >
+                <Pencil size={16} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  return (
+    <>
+      {/* 큰 명함 + 이름·소속 + 바로 연락 */}
+      <div className="px-4 pt-4">
+        {currentCard ? (
+          <CardHero photos={photosOf(currentCard)} cardId={currentCard.id} />
+        ) : (
+          <CardHero photos={[]} />
+        )}
+
+        <section className="card mt-3 px-4 pb-4 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-baseline gap-x-2 text-2xl font-bold">
+                {person.name}
+                {person.title && <span className="text-base font-medium text-gray-500">{person.title}</span>}
+              </h2>
+              <p className="mt-1 font-medium text-gray-800">{person.company || "소속 정보 없음"}</p>
+              {person.department && <p className="text-sm text-gray-500">{person.department}</p>}
+              {orgType && (
+                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: orgType.color }} />
+                  {orgType.sub ?? orgType.group}
+                </span>
+              )}
+            </div>
+            <Link
+              href={`/people/${person.id}/edit`}
+              aria-label="사람 정보 수정"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 active:bg-gray-50"
+            >
+              <Pencil size={15} /> 수정
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-4 gap-2 border-t border-gray-100 pt-4">
+            <ContactButton href={callNumber ? `tel:${callNumber}` : null} icon={<Phone size={20} />} label="전화" />
+            <ContactButton
+              href={person.mobile ? `sms:${person.mobile}` : null}
+              icon={<MessageSquare size={20} />}
+              label="문자"
+            />
+            <ContactButton href={person.email ? `mailto:${person.email}` : null} icon={<Mail size={20} />} label="메일" />
+            <ContactButton href={`/api/vcard?id=${person.id}`} icon={<ContactRound size={20} />} label="연락처" download />
+          </div>
+        </section>
+      </div>
+
+      <div className="mt-3">
+        <DetailTabs
+          key={initialTab}
+          initial={initialTab}
+          tabs={[
+            { key: "info", label: "정보", content: infoTab },
+            { key: "meetings", label: "만남", count: meetings.length, content: meetingsTab },
+            { key: "relations", label: "관계", count: relations.length, content: relationsTab },
+          ]}
+        />
+      </div>
+    </>
   );
 }
 
@@ -473,18 +511,20 @@ function ContactButton({
   label: string;
   download?: boolean;
 }) {
-  const base = "flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-medium";
+  // 동그란 아이콘 + 아래 글자 (번호·메일이 없으면 흐리게)
+  const base = "flex flex-col items-center gap-1.5 text-xs font-medium";
+  const circle = "flex h-12 w-12 items-center justify-center rounded-full";
   if (!href) {
     return (
-      <span className={`${base} bg-gray-50 text-gray-300`} aria-disabled="true">
-        {icon}
+      <span className={`${base} text-gray-300`} aria-disabled="true">
+        <span className={`${circle} bg-gray-50`}>{icon}</span>
         {label}
       </span>
     );
   }
   return (
-    <a href={href} download={download || undefined} className={`${base} bg-brand-50 text-brand-700 active:bg-brand-100`}>
-      {icon}
+    <a href={href} download={download || undefined} className={`${base} group text-gray-700`}>
+      <span className={`${circle} bg-brand-50 text-brand-600 group-active:bg-brand-100`}>{icon}</span>
       {label}
     </a>
   );

@@ -26,7 +26,7 @@ async function NewMeetingContent({ params }: { params: PageProps<"/people/[id]/m
   const { person, events } = await loadMeetingContext(id);
   return (
     <>
-      <PageHeader title="만남 기록 추가" back={{ href: `/people/${id}`, label: "사람 상세" }} />
+      <PageHeader title="만남 기록 추가" back={{ href: `/people/${id}?tab=meetings`, label: "사람 상세" }} />
       <MeetingForm personId={person.id} personName={person.name} meeting={null} events={events} />
     </>
   );

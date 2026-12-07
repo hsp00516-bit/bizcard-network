@@ -48,7 +48,7 @@ async function EditRelationContent({ params }: { params: Params }) {
 
   return (
     <>
-      <PageHeader title="관계 수정" back={{ href: `/people/${id}`, label: "사람 상세" }} />
+      <PageHeader title="관계 수정" back={{ href: `/people/${id}?tab=relations`, label: "사람 상세" }} />
       <RelationForm
         person={person}
         people={others}

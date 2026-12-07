@@ -39,7 +39,7 @@ async function EditMeetingContent({ params }: { params: Params }) {
 
   return (
     <>
-      <PageHeader title="만남 기록 수정" back={{ href: `/people/${id}`, label: "사람 상세" }} />
+      <PageHeader title="만남 기록 수정" back={{ href: `/people/${id}?tab=meetings`, label: "사람 상세" }} />
       <MeetingForm
         personId={person.id}
         personName={person.name}
