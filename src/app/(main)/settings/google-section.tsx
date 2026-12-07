@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { googleConfig } from "@/lib/google/oauth";
 import { ConfirmButton } from "@/components/confirm-button";
 import { disconnectGoogle } from "./google-actions";
+import { GoogleSyncButton } from "./google-sync-button";
 
 const MESSAGES: Record<string, { text: string; error?: boolean }> = {
   ok: { text: "구글 주소록이 연결됐어요." },
@@ -20,9 +21,10 @@ export async function GoogleSection({ status }: { status: Promise<string | undef
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [msgKey, { data: conn, error }] = await Promise.all([
+  const [msgKey, { data: conn, error }, { count }] = await Promise.all([
     status,
     supabase.from("google_connections").select("google_email, last_synced_at").maybeSingle(),
+    supabase.from("people").select("id", { count: "exact", head: true }).eq("is_me", false),
   ]);
   const message = msgKey ? MESSAGES[msgKey] : null;
   const hasKeys = googleConfig() !== null;
@@ -51,6 +53,10 @@ export async function GoogleSection({ status }: { status: Promise<string | undef
             {conn.last_synced_at
               ? `마지막 동기화: ${new Date(conn.last_synced_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`
               : "아직 동기화하지 않았어요."}
+          </p>
+          <GoogleSyncButton count={count ?? 0} />
+          <p className="text-xs text-gray-500">
+            구글에 같은 휴대폰·이메일 연락처가 있으면 새로 만들지 않고 그 연락처를 앱 내용으로 고쳐요. 모두 &lsquo;명함 네트워크&rsquo; 라벨이 붙어요.
           </p>
           <ConfirmButton
             title="구글 주소록 연결을 끊을까요?"
