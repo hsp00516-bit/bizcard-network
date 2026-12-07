@@ -19,6 +19,13 @@ export default function AiPage() {
           <p className="text-sm text-gray-500">하고 싶은 일을 적으면 내가 만난 사람 중에서 순서대로 추천해 줘요.</p>
           <QuestionForm />
         </section>
+        <section className="flex flex-col gap-2">
+          <h2 className="font-semibold">소개 경로 찾기</h2>
+          <p className="text-sm text-gray-500">
+            아직 모르는 사람이나 기관을 적으면, 내 네트워크에서 누구를 거쳐 소개받으면 좋을지 찾아 줘요.
+          </p>
+          <QuestionForm mode="path" />
+        </section>
         <Suspense fallback={<p className="text-sm text-gray-400">불러오는 중…</p>}>
           <Connections />
         </Suspense>
@@ -70,11 +77,17 @@ async function History() {
 
   const { data } = await supabase
     .from("ai_queries")
-    .select("id, question, created_at, answer")
-    .eq("kind", "question")
+    .select("id, kind, question, created_at, answer")
+    .in("kind", ["question", "path"])
     .order("created_at", { ascending: false })
     .limit(30);
-  const rows = (data ?? []) as { id: string; question: string; created_at: string; answer: { picks?: unknown[] } }[];
+  const rows = (data ?? []) as {
+    id: string;
+    kind: string;
+    question: string;
+    created_at: string;
+    answer: { picks?: unknown[]; routes?: unknown[] };
+  }[];
   if (rows.length === 0) return null;
 
   return (
@@ -85,10 +98,19 @@ async function History() {
           <li key={r.id}>
             <Link href={`/ai/q/${r.id}`} className="flex items-center gap-2 px-4 py-3 active:bg-gray-50">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.question}</p>
+                <p className="flex items-center gap-1.5">
+                  {r.kind === "path" && (
+                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">
+                      경로
+                    </span>
+                  )}
+                  <span className="truncate text-sm font-medium">{r.question}</span>
+                </p>
                 <p className="text-xs text-gray-400">
-                  {new Date(r.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} · 추천{" "}
-                  {r.answer?.picks?.length ?? 0}명
+                  {new Date(r.created_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} ·{" "}
+                  {r.kind === "path"
+                    ? `경로 ${r.answer?.routes?.length ?? 0}개`
+                    : `추천 ${r.answer?.picks?.length ?? 0}명`}
                 </p>
               </div>
               <ChevronRight size={18} className="shrink-0 text-gray-300" />

@@ -5,15 +5,17 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { askWhoToMeet } from "@/lib/recommend";
 import { suggestConnections } from "@/lib/connect";
+import { findIntroPath } from "@/lib/intro-path";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AskState = { error?: string; question?: string } | undefined;
 
-// ── 질문하기: AI가 내 네트워크에서 만날 사람을 추천 ──────────
+// ── 질문하기: 만날 사람 추천(question) 또는 소개 경로 찾기(path) ──────────
 export async function askQuestion(_prev: AskState, formData: FormData): Promise<AskState> {
   const question = String(formData.get("question") ?? "").trim();
-  if (question.length < 4) return { error: "질문을 조금 더 자세히 적어 주세요.", question };
+  const kind = formData.get("kind") === "path" ? "path" : "question";
+  if (question.length < 2) return { error: "조금 더 자세히 적어 주세요.", question };
   if (question.length > 500) return { error: "질문은 500자 안으로 적어 주세요.", question };
 
   const supabase = await createClient();
@@ -24,7 +26,7 @@ export async function askQuestion(_prev: AskState, formData: FormData): Promise<
 
   let id: string;
   try {
-    id = await askWhoToMeet(supabase, question);
+    id = kind === "path" ? await findIntroPath(supabase, question) : await askWhoToMeet(supabase, question);
   } catch (e) {
     console.error("[AI 추천 실패]", e);
     const msg = e instanceof Error && e.message.startsWith("아직") ? e.message : null;
