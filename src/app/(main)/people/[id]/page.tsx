@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { Mail, MessageSquare, Pencil, Phone, Trash2 } from "lucide-react";
+import { CalendarDays, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { CardPhotos } from "@/components/card-photos";
@@ -40,6 +40,14 @@ type Person = {
   created_at: string;
 };
 
+type Meeting = {
+  id: string;
+  met_on: string;
+  location: string | null;
+  notes: string | null;
+  events: { name: string } | null;
+};
+
 type Card = {
   id: string;
   company: string | null;
@@ -63,7 +71,7 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: person }, { data: cardsData }] = await Promise.all([
+  const [{ data: person }, { data: cardsData }, { data: meetingsData }] = await Promise.all([
     supabase
       .from("people")
       .select("id, name, company, department, title, mobile, phone, fax, email, address, website, memo, created_at")
@@ -77,10 +85,17 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
       .order("is_current", { ascending: false })
       .order("received_on", { ascending: false })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("meetings")
+      .select("id, met_on, location, notes, events(name)")
+      .eq("person_id", id)
+      .order("met_on", { ascending: false })
+      .order("created_at", { ascending: false }),
   ]);
   if (!person) notFound();
 
   const cards = (cardsData ?? []) as Card[];
+  const meetings = (meetingsData ?? []) as unknown as Meeting[];
 
   // 비공개 사진 → 1시간짜리 임시 주소
   const paths = cards.flatMap((c) => [c.front_image_path, c.back_image_path]).filter((p): p is string => Boolean(p));
@@ -190,6 +205,50 @@ async function PersonDetail({ params }: { params: PageProps<"/people/[id]">["par
         <p className="whitespace-pre-wrap rounded-2xl border border-gray-200 px-4 py-3">
           {person.memo || <span className="text-gray-300">메모가 없어요</span>}
         </p>
+      </section>
+
+      {/* 만남 기록 */}
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-500">만남 기록 ({meetings.length})</h3>
+          <Link
+            href={`/people/${person.id}/meetings/new`}
+            className="flex h-9 items-center gap-1 rounded-lg bg-blue-50 px-3 text-sm font-medium text-blue-700 active:bg-blue-100"
+          >
+            <Plus size={16} /> 만남 추가
+          </Link>
+        </div>
+        {meetings.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-400">
+            언제, 어디서 만났고 무슨 이야기를 했는지 남겨 두세요
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200">
+            {meetings.map((m) => (
+              <li key={m.id}>
+                <Link
+                  href={`/people/${person.id}/meetings/${m.id}/edit`}
+                  className="flex flex-col gap-1 px-4 py-3 active:bg-gray-50"
+                >
+                  <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                    <span className="font-semibold text-gray-800">{m.met_on}</span>
+                    {m.events?.name && (
+                      <span className="flex items-center gap-1 text-blue-700">
+                        <CalendarDays size={14} /> {m.events.name}
+                      </span>
+                    )}
+                    {m.location && (
+                      <span className="flex items-center gap-1 text-gray-500">
+                        <MapPin size={14} /> {m.location}
+                      </span>
+                    )}
+                  </p>
+                  {m.notes && <p className="whitespace-pre-wrap text-gray-700">{m.notes}</p>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* 명함 이력 */}
